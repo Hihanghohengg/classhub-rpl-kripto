@@ -7,7 +7,7 @@ export function mentionOptions(profiles) {
     name: profile.nickname?.trim() || profile.full_name?.trim() || 'Anggota',
     fullName: profile.full_name?.trim() || '',
     npm: profile.npm || '',
-    base: slug(profile.nickname || profile.full_name) || 'anggota'
+    base: profile.username?.toLocaleLowerCase('en-US') || slug(profile.nickname || profile.full_name) || 'anggota'
   }));
   const counts = new Map();
   for (const entry of entries) counts.set(entry.base, (counts.get(entry.base) || 0) + 1);
