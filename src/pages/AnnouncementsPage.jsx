@@ -42,7 +42,7 @@ function renderContent(text) {
 }
 
 export default function AnnouncementsPage({ route, navigateTo }) {
-  const { profile, isAdmin, sessionPassword, setSessionPassword } = useAuth();
+  const { profile, isAdmin, mentionToken } = useAuth();
   const [items, setItems] = useState([]);
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(false);
@@ -52,7 +52,6 @@ export default function AnnouncementsPage({ route, navigateTo }) {
   const scrollRef = useRef(null);
   const composerRef = useRef(null);
   const [members, setMembers] = useState([]);
-  const [passwordInput, setPasswordInput] = useState('');
   const [directoryError, setDirectoryError] = useState('');
   const [directoryLoading, setDirectoryLoading] = useState(false);
   const [activeMention, setActiveMention] = useState(null);
@@ -103,11 +102,11 @@ export default function AnnouncementsPage({ route, navigateTo }) {
   }, []);
 
   useEffect(() => {
-    if (!profile?.npm || !sessionPassword) { setMembers([]); return; }
+    if (!mentionToken) { setMembers([]); return; }
     let active = true;
     setDirectoryLoading(true);
     supabase.functions.invoke('announcement-mentions', {
-      body: { action: 'directory', npm: profile.npm, password: sessionPassword }
+      body: { action: 'directory', token: mentionToken }
     }).then(async ({ data, error }) => {
       if (!active) return;
       if (error) {
@@ -115,14 +114,13 @@ export default function AnnouncementsPage({ route, navigateTo }) {
           ? await error.context.clone().json().catch(() => null) : null;
         setDirectoryError(detail?.error || 'Daftar anggota belum tersedia.');
         setMembers([]);
-        setSessionPassword('');
       } else {
         setDirectoryError('');
         setMembers(data.members || []);
       }
     }).finally(() => { if (active) setDirectoryLoading(false); });
     return () => { active = false; };
-  }, [profile?.npm, sessionPassword]);
+  }, [mentionToken]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -147,12 +145,12 @@ export default function AnnouncementsPage({ route, navigateTo }) {
     const mentioned = resolveMentionIds(trimmedContent, options);
     if (/(?:^|\s)@[A-Za-z0-9_]{2,32}/u.test(trimmedContent) && !members.length) {
       setLoading(false);
-      setSendError('Aktifkan tag dengan password akun sebelum mengirim pengumuman ini.');
+      setSendError('Daftar tag belum siap. Masuk kembali ke ClassHub.');
       return;
     }
-    if (mentioned.length && (!sessionPassword || !members.length)) {
+    if (mentioned.length && (!mentionToken || !members.length)) {
       setLoading(false);
-      setSendError('Konfirmasi password akun untuk mengirim tag.');
+      setSendError('Sesi tag tidak tersedia. Masuk kembali ke ClassHub.');
       return;
     }
     if (mentioned.length > 5) {
@@ -196,7 +194,8 @@ export default function AnnouncementsPage({ route, navigateTo }) {
     if (mentioned.length) {
       const { error: mentionError } = await supabase.functions.invoke('announcement-mentions', {
         body: {
-          action: 'dispatch', npm: profile.npm, password: sessionPassword,
+          action: 'dispatch',
+          token: mentionToken,
           announcementId: data.id
         }
       });
@@ -347,19 +346,6 @@ export default function AnnouncementsPage({ route, navigateTo }) {
         </div>
 
         <form onSubmit={send} className="shrink-0 border-t border-slate-100 p-4 dark:border-slate-800">
-          {!sessionPassword && (
-            <div className="mb-3 flex flex-wrap items-end gap-2">
-              <label className="min-w-[220px] flex-1 text-sm text-slate-700 dark:text-slate-200">
-                Konfirmasi password ClassHub untuk menandai anggota
-                <input type="password" autoComplete="current-password" className="input mt-1"
-                  value={passwordInput} onChange={(event) => setPasswordInput(event.target.value)} />
-              </label>
-              <button type="button" className="btn-primary" disabled={!passwordInput || directoryLoading}
-                onClick={() => { setDirectoryError(''); setSessionPassword(passwordInput); setPasswordInput(''); }}>
-                {directoryLoading ? 'Memuat...' : 'Aktifkan tag'}
-              </button>
-            </div>
-          )}
           {directoryError && <p role="alert" className="mb-2 text-sm text-red-600 dark:text-red-300">{directoryError}</p>}
           {sendError && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{sendError}</p>}
           <div className="relative flex items-end gap-3">
