@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase.js';
 import { requestNotificationToken } from '../lib/firebase.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { readAppearance, saveAppearance } from '../utils/appearance.js';
+import { accountRecovery } from '../lib/accountRecovery.js';
 
 export default function SettingsPage() {
   const { profile, refreshProfile } = useAuth();
@@ -21,6 +22,10 @@ export default function SettingsPage() {
   const [notifMsg, setNotifMsg] = useState('');
   const [notifFormOpen, setNotifFormOpen] = useState(false);
   const [notifPassword, setNotifPassword] = useState('');
+  const [linkPassword, setLinkPassword] = useState('');
+  const [linkCode, setLinkCode] = useState('');
+  const [linkError, setLinkError] = useState('');
+  const [linkBusy, setLinkBusy] = useState(false);
 
   useEffect(() => {
     if (!profile) return;
@@ -117,6 +122,24 @@ export default function SettingsPage() {
     } finally {
       setNotifPassword('');
       setNotifLoading(false);
+    }
+  };
+
+  const linkTelegram = async (event) => {
+    event.preventDefault();
+    setLinkBusy(true);
+    setLinkError('');
+    setLinkCode('');
+    try {
+      const result = await accountRecovery({
+        action: 'link', npm: profile?.npm, password: linkPassword
+      });
+      setLinkCode(result.code);
+    } catch (cause) {
+      setLinkError(cause.message);
+    } finally {
+      setLinkPassword('');
+      setLinkBusy(false);
     }
   };
 
@@ -236,6 +259,35 @@ export default function SettingsPage() {
                 )}
               </div>
             </div>
+          </div>
+
+          <div className="card p-4">
+            <h3 className="font-bold text-slate-900 dark:text-white">Telegram pribadi</h3>
+            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+              Tautkan chat pribadimu dengan bot ClassHub untuk menerima kode pemulihan password.
+              Info tugas dan pengumuman kelas tetap dikirim ke grup.
+            </p>
+            <form onSubmit={linkTelegram} className="mt-4 space-y-3">
+              <label className="block">
+                <span className="label">Konfirmasi password saat ini</span>
+                <input type="password" className="input mt-1" autoComplete="current-password"
+                  value={linkPassword} onChange={(event) => setLinkPassword(event.target.value)} required />
+              </label>
+              <button type="submit" className="btn-primary" disabled={linkBusy}>
+                {linkBusy ? 'Menyiapkan kode...' : 'Buat kode tautan'}
+              </button>
+            </form>
+            {linkCode && (
+              <div className="mt-4 rounded-xl bg-blue-50 p-4 text-sm text-blue-950 dark:bg-blue-950 dark:text-blue-100">
+                <p>Buka chat pribadi <strong>ClassHub RPL Assistant</strong> dari grup kelas, tekan Start,
+                  lalu kirim perintah ini dalam 10 menit:</p>
+                <code className="mt-2 block break-all rounded-lg bg-white p-3 font-mono text-xs text-slate-900 dark:bg-slate-900 dark:text-white">
+                  /link {linkCode}
+                </code>
+                <p className="mt-2">Jangan kirim kode ini ke grup atau orang lain.</p>
+              </div>
+            )}
+            {linkError && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-300">{linkError}</p>}
           </div>
         </div>
 
