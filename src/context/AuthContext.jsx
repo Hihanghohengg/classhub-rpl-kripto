@@ -9,12 +9,12 @@ const STORAGE_KEY = 'classhub_user';
 export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [sessionPassword, setSessionPassword] = useState('');
+  const [mentionToken, setMentionToken] = useState(() => sessionStorage.getItem('classhub_mention_token') || '');
 
   useEffect(() => {
     const raw = localStorage.getItem(STORAGE_KEY);
 
-    if (raw) {
+    if (raw && sessionStorage.getItem('classhub_mention_token')) {
       try {
         setProfile(JSON.parse(raw));
       } catch {
@@ -33,7 +33,8 @@ export function AuthProvider({ children }) {
     const logoutByTimeout = () => {
       localStorage.removeItem(STORAGE_KEY);
       setProfile(null);
-      setSessionPassword('');
+      sessionStorage.removeItem('classhub_mention_token');
+      setMentionToken('');
     };
 
     const resetTimer = () => {
@@ -80,9 +81,16 @@ export function AuthProvider({ children }) {
       throw new Error('NPM atau password tidak sesuai.');
     }
 
+    const { data: mentionSession, error: mentionError } = await supabase.functions.invoke('announcement-mentions', {
+      body: { action: 'session', npm: String(npm).trim(), password }
+    });
+    if (mentionError || !mentionSession?.token) {
+      throw new Error('Sesi login belum tersedia. Coba lagi.');
+    }
+    sessionStorage.setItem('classhub_mention_token', mentionSession.token);
+    setMentionToken(mentionSession.token);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
     setProfile(user);
-    setSessionPassword(password);
   };
 
   const register = async ({
@@ -109,8 +117,9 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem('classhub_mention_token');
     setProfile(null);
-    setSessionPassword('');
+    setMentionToken('');
   };
 
   const refreshProfile = async () => {
@@ -136,8 +145,7 @@ export function AuthProvider({ children }) {
     () => ({
       session: profile ? { user: profile } : null,
       profile,
-      sessionPassword,
-      setSessionPassword,
+      mentionToken,
       loading,
       login,
       register,
@@ -145,7 +153,7 @@ export function AuthProvider({ children }) {
       refreshProfile,
       isAdmin: profile?.role === 'admin'
     }),
-    [profile, loading, sessionPassword]
+    [profile, loading, mentionToken]
   );
 
   return (
