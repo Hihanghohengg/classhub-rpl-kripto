@@ -1,5 +1,5 @@
 export function validRegistration(body) {
-  return /^\d{10}$/.test(body?.npm) &&
+  return typeof body?.npm === 'string' && /^\d{10}$/.test(body.npm) &&
     typeof body?.password === 'string' && body.password.length > 0 && body.password.length <= 1024 &&
     typeof body?.token === 'string' && body.token.length >= 20 && body.token.length <= 4096;
 }
