@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { sendPushNotification } from '../lib/push.js';
 import { sendTelegramNotification } from '../lib/telegram.js';
 import { safeExternalUrl } from '../utils/safeUrl.js';
+import { mentionAtCursor, mentionOptions, insertMention } from '../utils/mentions.js';
 import RetryNotice from '../components/RetryNotice.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 
@@ -49,6 +50,32 @@ export default function AnnouncementsPage({ route, navigateTo }) {
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const scrollRef = useRef(null);
+  const composerRef = useRef(null);
+  const [members, setMembers] = useState([]);
+  const [activeMention, setActiveMention] = useState(null);
+  const [activeOption, setActiveOption] = useState(0);
+
+  const options = mentionOptions(members);
+  const suggestions = activeMention ? options.filter((member) =>
+    member.handle.includes(activeMention.query) ||
+    member.fullName.toLocaleLowerCase('id-ID').includes(activeMention.query)
+  ).slice(0, 6) : [];
+
+  const updateMention = (text, cursor) => {
+    setActiveMention(mentionAtCursor(text, cursor));
+    setActiveOption(0);
+  };
+
+  const chooseMention = (member) => {
+    if (!activeMention || !composerRef.current) return;
+    const next = insertMention(content, composerRef.current.selectionStart, activeMention, member.handle);
+    setContent(next.content);
+    setActiveMention(null);
+    requestAnimationFrame(() => {
+      composerRef.current?.focus();
+      composerRef.current?.setSelectionRange(next.cursor, next.cursor);
+    });
+  };
 
   const load = async () => {
     const { data, error } = await supabase
@@ -70,6 +97,8 @@ export default function AnnouncementsPage({ route, navigateTo }) {
 
   useEffect(() => {
     load();
+    supabase.from('profiles').select('id, nickname, full_name, npm').order('nickname')
+      .then(({ data, error }) => { if (!error) setMembers(data || []); });
   }, []);
 
   useEffect(() => {
@@ -127,6 +156,7 @@ export default function AnnouncementsPage({ route, navigateTo }) {
 
     setLoading(false);
     setContent('');
+    setActiveMention(null);
     notify('Pengumuman dikirim.', 'success');
     load();
   };
@@ -267,22 +297,53 @@ export default function AnnouncementsPage({ route, navigateTo }) {
 
         <form onSubmit={send} className="shrink-0 border-t border-slate-100 p-4 dark:border-slate-800">
           {sendError && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{sendError}</p>}
-          <div className="flex items-end gap-3">
-            {/* Implementasi textarea dan onKeyDown */}
+          <div className="relative flex items-end gap-3">
             <textarea
+              ref={composerRef}
               aria-label="Tulis pengumuman"
+              aria-autocomplete="list"
+              aria-expanded={suggestions.length > 0}
+              aria-controls="announcement-mention-options"
+              aria-activedescendant={suggestions.length ? `mention-${suggestions[activeOption]?.id}` : undefined}
               rows={3}
               value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="Tulis pengumuman...&#10;Gunakan Enter untuk membuat baris baru."
+              onChange={(e) => {
+                setContent(e.target.value);
+                updateMention(e.target.value, e.target.selectionStart);
+              }}
+              onClick={(e) => updateMention(content, e.currentTarget.selectionStart)}
+              placeholder="Tulis pengumuman... Ketik @ untuk menandai anggota."
               className="min-h-[90px] flex-1 resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:ring-blue-950"
               onKeyDown={(e) => {
+                if (suggestions.length && e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setActiveOption((index) => (index + 1) % suggestions.length);
+                } else if (suggestions.length && e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setActiveOption((index) => (index - 1 + suggestions.length) % suggestions.length);
+                } else if (suggestions.length && e.key === 'Enter' && !e.ctrlKey) {
+                  e.preventDefault();
+                  chooseMention(suggestions[activeOption]);
+                } else if (e.key === 'Escape') {
+                  setActiveMention(null);
+                }
                 if (e.key === 'Enter' && e.ctrlKey) {
                   e.preventDefault();
                   e.currentTarget.form.requestSubmit();
                 }
               }}
             />
+
+            {suggestions.length > 0 && (
+              <div id="announcement-mention-options" role="listbox" aria-label="Anggota yang bisa ditandai" className="absolute bottom-full left-0 z-20 mb-2 max-h-64 w-full max-w-sm overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                {suggestions.map((member, index) => (
+                  <button key={member.id} id={`mention-${member.id}`} role="option" aria-selected={index === activeOption} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseMention(member)} className={`flex min-h-11 w-full flex-col justify-center rounded-xl px-3 py-2 text-left text-sm transition ${index === activeOption ? 'bg-blue-50 text-blue-900 dark:bg-blue-950 dark:text-blue-100' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'}`}>
+                    <span className="font-semibold">{member.name} <span className="font-normal text-slate-500 dark:text-slate-400">@{member.handle}</span></span>
+                    {member.fullName && member.fullName !== member.name && <span className="text-xs text-slate-500 dark:text-slate-400">{member.fullName}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <button
               disabled={loading || !content.trim()}
