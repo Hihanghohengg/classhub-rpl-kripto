@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowRight,
+  CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -15,7 +17,8 @@ import {
 import WeeklyCalendar from '../components/WeeklyCalendar.jsx';
 import Modal from '../components/Modal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { safeExternalUrl } from '../utils/safeUrl.js';
+import RetryNotice from '../components/RetryNotice.jsx';
+import LoadingState from '../components/LoadingState.jsx';
 
 function getShiftedWeekDays(offset = 0) {
   const base = new Date();
@@ -38,16 +41,6 @@ function getShiftedWeekDays(offset = 0) {
       iso: toISODate(d)
     };
   });
-}
-
-function getStatusLabel(status) {
-  if (status === 'done') return 'Selesai';
-  if (status === 'on_progress') return 'On Progress';
-  return 'Belum Mulai';
-}
-
-function getAssignmentTypeLabel(type) {
-  return type === 'group' ? 'Kelompok' : 'Individu';
 }
 
 function formatScheduleTime(item) {
@@ -159,7 +152,7 @@ function getDeadlineLabel(deadline) {
   return `${diff} hari lagi`;
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({ navigateTo }) {
   const { profile } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
@@ -173,17 +166,19 @@ export default function DashboardPage() {
   const [profiles, setProfiles] = useState([]);
 
   const [selected, setSelected] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   const days = useMemo(() => getShiftedWeekDays(weekOffset), [weekOffset]);
   const today = toISODate(new Date());
 
   const load = async () => {
+    setIsLoading(true);
     const [
       schedulesRes,
       eventsRes,
       taskRes,
       progressRes,
-      weekTaskRes,
       annRes,
       profileRes
     ] = await Promise.all([
@@ -220,13 +215,6 @@ export default function DashboardPage() {
           .select('*'),
 
         supabase
-          .from('assignments')
-          .select('*, courses(name), profiles(nickname)')
-          .gte('deadline', days[0].iso)
-          .lte('deadline', days[4].iso)
-          .order('deadline', { ascending: true }),
-
-        supabase
           .from('announcements')
           .select('*, profiles(nickname)')
           .order('created_at', { ascending: false })
@@ -237,13 +225,7 @@ export default function DashboardPage() {
           .select('full_name,nickname,birth_date')
       ]);
 
-    if (schedulesRes.error) alert(schedulesRes.error.message);
-    if (eventsRes.error) alert(eventsRes.error.message);
-    if (taskRes.error) alert(taskRes.error.message);
-    if (progressRes.error) alert(progressRes.error.message);
-    if (weekTaskRes.error) alert(weekTaskRes.error.message);
-    if (annRes.error) alert(annRes.error.message);
-    if (profileRes.error) alert(profileRes.error.message);
+    setLoadError([schedulesRes, eventsRes, taskRes, progressRes, annRes, profileRes].some((result) => result.error));
 
     setWeekly(
       (schedulesRes.data || []).map((item) => ({
@@ -274,18 +256,19 @@ export default function DashboardPage() {
     setProgress(progressRes.data || []);
 
     setWeekTasks(
-      (weekTaskRes.data || []).map((item) => ({
+      (taskRes.data || []).filter((item) => item.deadline?.slice(0, 10) >= days[0].iso && item.deadline?.slice(0, 10) <= days[4].iso).map((item) => ({
         ...item,
         source: 'assignment',
         title: item.title,
         course_name: item.courses?.name,
         event_date: item.deadline?.slice(0, 10),
-        deadlineLabel: `Deadline ${formatDateOnlyID(item.deadline)}`
+        deadlineLabel: `Tenggat ${formatDateOnlyID(item.deadline)}`
       }))
     );
 
     setAnnouncements(annRes.data || []);
     setProfiles(profileRes.data || []);
+    setIsLoading(false);
   };
 
   useEffect(() => {
@@ -358,14 +341,62 @@ export default function DashboardPage() {
     return birth.getDate() === now.getDate() && birth.getMonth() === now.getMonth();
   });
 
+  const openItem = (item) => {
+    if (item.source === 'assignment') navigateTo('tasks', item.id);
+    else if (item.source === 'announcement') navigateTo('announcements', item.id);
+    else if (item.source === 'event') navigateTo('calendar', item.id);
+    else setSelected(item);
+  };
+
+  if (isLoading) return <LoadingState label="Memuat beranda kelas..." />;
+
   return (
-    <div className="h-full overflow-hidden bg-slate-50 p-4 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
-      <div className="grid h-full min-h-0 grid-rows-[78px_minmax(0,1fr)_220px] gap-3">
-        <section className="relative rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div className="h-full overflow-y-auto bg-slate-50 p-4 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
+      <div className="mx-auto max-w-7xl space-y-5 pb-6">
+        <header className="flex flex-wrap items-end justify-between gap-3 pt-1">
+          <div>
+            <p className="text-sm font-semibold text-blue-700 dark:text-blue-300">ClassHub · RPL Kripto</p>
+            <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">Halo, {profile?.nickname || 'Teman'}.</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Ini yang perlu kamu perhatikan hari ini.</p>
+          </div>
+          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+        </header>
+
+        {loadError && <RetryNotice onRetry={load} />}
+
+        <section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]" aria-label="Prioritas hari ini">
+          <div className="rounded-2xl border border-blue-200 bg-blue-900 p-5 text-white shadow-sm dark:border-blue-800 dark:bg-blue-950">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-blue-200">Prioritas berikutnya</p>
+                <h3 className="mt-1 text-xl font-bold text-white">{deadlineTasks.length ? `${deadlineTasks.length} tugas perlu perhatian` : 'Semua tugas sudah tertangani'}</h3>
+              </div>
+              <button type="button" onClick={() => navigateTo('tasks')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-blue-900 hover:bg-blue-50">
+                Lihat tugas <ArrowRight size={16} />
+              </button>
+            </div>
+            <div className="mt-4 space-y-2">
+              {deadlineTasks.length ? deadlineTasks.slice(0, 3).map((task) => (
+                <button key={task.id} type="button" onClick={() => navigateTo('tasks', task.id)} className="flex w-full items-center justify-between gap-3 rounded-xl bg-white/10 px-3 py-3 text-left hover:bg-white/20">
+                  <span className="min-w-0 truncate text-sm font-medium">{task.title}</span>
+                  <span className="shrink-0 text-xs font-semibold text-blue-100">{getDeadlineLabel(task.deadline)}</span>
+                </button>
+              )) : <p className="text-sm text-blue-100">Belum ada deadline aktif. Kamu bisa lihat jadwal minggu ini di bawah.</p>}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300"><CalendarDays size={19} /><h3 className="text-base font-bold">Hari ini</h3></div>
+            <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{todayTasks.length} deadline · {todayEvents.length} jadwal khusus · {birthdays.length} ulang tahun</p>
+            <button type="button" onClick={() => navigateTo('calendar')} className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">Buka kalender <ArrowRight size={16} /></button>
+          </div>
+        </section>
+
+        <section className="relative rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
           <button
             type="button"
             onClick={() => setExpanded(!expanded)}
-            className="flex h-full w-full items-center justify-between gap-3"
+            aria-expanded={expanded}
+            className="flex w-full items-center justify-between gap-3 text-left"
           >
             <div className="min-w-0 text-left">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -374,8 +405,8 @@ export default function DashboardPage() {
 
               {!expanded && (
                 <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
-                  📌 {todayTasks.length} deadline hari ini • ⚠️ {todayEvents.length}{' '}
-                  jadwal/event khusus • 🎉 {birthdays.length} ulang tahun
+                  {todayTasks.length} tenggat hari ini · {todayEvents.length}{' '}
+                  jadwal khusus · {birthdays.length} ulang tahun
                 </p>
               )}
             </div>
@@ -388,10 +419,10 @@ export default function DashboardPage() {
           </button>
 
           {expanded && (
-            <div className="absolute left-0 right-0 top-[88px] z-20 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+            <div className="mt-3 rounded-xl border-t border-slate-200 pt-4 dark:border-slate-700">
               <div className="grid gap-3 text-sm md:grid-cols-2 lg:grid-cols-4">
                 <InfoBlock
-                  title="📌 Deadline"
+                  title="Tenggat"
                   items={todayTasks.map(
                     (task) => `${task.title} (${task.courses?.name || '-'})`
                   )}
@@ -399,7 +430,7 @@ export default function DashboardPage() {
                 />
 
                 <InfoBlock
-                  title="⚠️ Jadwal"
+                  title="Jadwal khusus"
                   items={todayEvents.map(
                     (event) =>
                       `${event.course_name || event.title} ${shortTime(
@@ -410,7 +441,7 @@ export default function DashboardPage() {
                 />
 
                 <InfoBlock
-                  title="📢 Pengumuman"
+                  title="Pengumuman"
                   items={announcements
                     .slice(0, 2)
                     .map(
@@ -421,7 +452,7 @@ export default function DashboardPage() {
                 />
 
                 <InfoBlock
-                  title="🎉 Ulang Tahun"
+                  title="Ulang tahun"
                   items={birthdays.map((item) => item.nickname || item.full_name)}
                   empty="Tidak ada ulang tahun"
                 />
@@ -430,7 +461,7 @@ export default function DashboardPage() {
           )}
         </section>
 
-        <section className="min-h-0">
+        <section>
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Kalender Minggu Ini
@@ -439,6 +470,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                aria-label="Minggu sebelumnya"
                 onClick={() => setWeekOffset((value) => value - 1)}
                 className="rounded-xl border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
               >
@@ -447,6 +479,7 @@ export default function DashboardPage() {
 
               <button
                 type="button"
+                aria-label="Minggu berikutnya"
                 onClick={() => setWeekOffset(0)}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
               >
@@ -463,24 +496,24 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="h-[calc(100%-34px)] min-h-0">
+          <div className="mt-3 md:h-[480px]">
             <WeeklyCalendar
               days={days}
               itemsByDay={itemsByDay}
-              onSelect={setSelected}
+              onSelect={openItem}
             />
           </div>
         </section>
 
-        <section className="grid min-h-0 grid-cols-1 gap-3 md:grid-cols-2">
-          <DashboardMiniCard title="Reminder Deadline">
+        <section className="grid gap-4 md:grid-cols-2">
+          <DashboardMiniCard title="Tenggat mendatang" onMore={() => navigateTo('tasks')}>
             {deadlineTasks.length > 0 ? (
               <div className="space-y-2">
-                {deadlineTasks.map((task) => (
+                {deadlineTasks.slice(0, 5).map((task) => (
                   <DeadlineTaskItem
                     key={task.id}
                     task={task}
-                    onSelect={setSelected}
+                    onSelect={openItem}
                   />
                 ))}
               </div>
@@ -491,13 +524,13 @@ export default function DashboardPage() {
             )}
           </DashboardMiniCard>
 
-          <DashboardMiniCard title="Pengumuman Terbaru">
+          <DashboardMiniCard title="Pengumuman terbaru" onMore={() => navigateTo('announcements')}>
             {announcements.length > 0 ? (
-              announcements.slice(0, 6).map((item) => (
+              announcements.slice(0, 3).map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSelected({ ...item, source: 'announcement' })}
+                  onClick={() => openItem({ ...item, source: 'announcement' })}
                   className="w-full rounded-xl border border-slate-100 bg-white px-3 py-2 text-left transition hover:border-blue-200 hover:bg-blue-50/60 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-blue-800 dark:hover:bg-slate-800"
                 >
                   <p className="line-clamp-2 text-sm text-slate-700 dark:text-slate-300">
@@ -523,151 +556,20 @@ export default function DashboardPage() {
         </section>
       </div>
 
-      <Modal
-        open={!!selected}
-        onClose={() => setSelected(null)}
-        title={
-          selected?.source === 'assignment'
-            ? 'Detail Tugas'
-            : selected?.source === 'announcement'
-              ? 'Detail Pengumuman'
-              : 'Detail Jadwal'
-        }
-      >
-        {selected && selected.source === 'assignment' && (
-          <div className="space-y-3 text-sm text-slate-700 dark:text-slate-200">
-            <p>
-              <b className="font-semibold text-slate-900 dark:text-white">Judul:</b>{' '}
-              {selected.title || '-'}
-            </p>
-
-            <p>
-              <b className="font-semibold text-slate-900 dark:text-white">Mata Kuliah:</b>{' '}
-              {selected.course_name || selected.courses?.name || '-'}
-            </p>
-
-            <p>
-              <b className="font-semibold text-slate-900 dark:text-white">Deadline:</b>{' '}
-              {formatDateOnlyID(selected.deadline)}
-            </p>
-
-            <p>
-              <b className="font-semibold text-slate-900 dark:text-white">Status:</b>{' '}
-              {getStatusLabel(getMyStatus(selected.id))}
-            </p>
-
-            <p>
-              <b className="font-semibold text-slate-900 dark:text-white">Tipe:</b>{' '}
-              {getAssignmentTypeLabel(selected.assignment_type)}
-            </p>
-
-            {selected.description && (
-              <div>
-                <b className="font-semibold text-slate-900 dark:text-white">
-                  Deskripsi:
-                </b>
-
-                <p className="mt-1 whitespace-pre-wrap rounded-2xl bg-slate-50 p-3 leading-6 text-slate-600 dark:bg-slate-950 dark:text-slate-300">
-                  {selected.description}
-                </p>
-              </div>
-            )}
-
-          {safeExternalUrl(selected.link_url) && (
-              <p>
-                <b className="font-semibold text-slate-900 dark:text-white">Link:</b>{' '}
-                <a
-                  href={safeExternalUrl(selected.link_url)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-semibold text-blue-700 underline dark:text-blue-300"
-                >
-                  Buka link tugas
-                </a>
-              </p>
-            )}
-
-            <p className="text-xs text-slate-400 dark:text-slate-500">
-              Dibuat oleh {selected.profiles?.nickname || 'Anggota'}
-            </p>
+      <Modal open={!!selected} onClose={() => setSelected(null)} title="Detail jadwal">
+        {selected && (
+          <div className="space-y-4 text-sm text-slate-700 dark:text-slate-200">
+            <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Mata kuliah</p>
+              <p className="mt-1 text-base font-bold text-slate-900 dark:text-white">{selected.course_name || selected.title || '-'}</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <InfoBlock title="Waktu" items={[formatScheduleTime(selected)]} />
+              <InfoBlock title="Dosen" items={[selected.lecturer || selected.courses?.lecturer || '-']} />
+            </div>
+            {hasValidNote(selected.notes) && <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 dark:bg-slate-950">{selected.notes}</p>}
           </div>
         )}
-
-        {selected && selected.source === 'announcement' && (
-          <div className="space-y-3 text-sm text-slate-700 dark:text-slate-200">
-            <p>
-              <b className="font-semibold text-slate-900 dark:text-white">Dibuat oleh:</b>{' '}
-              {selected.profiles?.nickname || 'Anggota'}
-            </p>
-
-            <p>
-              <b className="font-semibold text-slate-900 dark:text-white">Waktu:</b>{' '}
-              {selected.created_at
-                ? new Date(selected.created_at).toLocaleString('id-ID')
-                : '-'}
-            </p>
-
-            <div>
-              <b className="font-semibold text-slate-900 dark:text-white">
-                Isi Pengumuman:
-              </b>
-
-              <p className="mt-1 whitespace-pre-wrap rounded-2xl bg-slate-50 p-3 leading-6 text-slate-600 dark:bg-slate-950 dark:text-slate-300">
-                {selected.content || '-'}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {selected &&
-          selected.source !== 'assignment' &&
-          selected.source !== 'announcement' && (
-            <div className="space-y-4 text-sm text-slate-700 dark:text-slate-200">
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Mata Kuliah
-                </p>
-
-                <p className="mt-1 text-base font-bold text-slate-900 dark:text-white">
-                  {selected.course_name || selected.title || '-'}
-                </p>
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    Waktu
-                  </p>
-
-                  <p className="mt-1 font-semibold text-slate-900 dark:text-white">
-                    {formatScheduleTime(selected)}
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    Dosen
-                  </p>
-
-                  <p className="mt-1 font-semibold text-slate-900 dark:text-white">
-                    {selected.lecturer || selected.courses?.lecturer || '-'}
-                  </p>
-                </div>
-              </div>
-
-              {hasValidNote(selected.notes) && (
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    Catatan
-                  </p>
-
-                  <p className="mt-2 whitespace-pre-wrap rounded-2xl bg-slate-50 p-4 leading-6 text-slate-600 dark:bg-slate-950 dark:text-slate-300">
-                    {selected.notes}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
       </Modal>
     </div>
   );
@@ -693,12 +595,13 @@ function InfoBlock({ title, items, empty }) {
   );
 }
 
-function DashboardMiniCard({ title, children }) {
+function DashboardMiniCard({ title, children, onMore }) {
   return (
     <div className="flex min-h-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <h3 className="mb-2 shrink-0 text-sm font-bold text-slate-900 dark:text-white">
-        {title}
-      </h3>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="text-base font-bold text-slate-900 dark:text-white">{title}</h3>
+        <button type="button" onClick={onMore} className="min-h-10 shrink-0 text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">Lihat semua</button>
+      </div>
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
         {children}

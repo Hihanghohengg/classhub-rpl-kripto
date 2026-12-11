@@ -156,11 +156,13 @@ function normalizeNotificationRows({ assignments = [], events = [], announcement
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 }
 
-export default function Header({ setMobileOpen, mobileOpen = false, setActive }) {
+export default function Header({ setMobileOpen, mobileOpen = false, navigateTo, active }) {
   const { profile, logout } = useAuth();
 
   const notifRef = useRef(null);
   const profileRef = useRef(null);
+  const notifButtonRef = useRef(null);
+  const profileButtonRef = useRef(null);
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -241,6 +243,19 @@ export default function Header({ setMobileOpen, mobileOpen = false, setActive })
   }, []);
 
   useEffect(() => {
+    if (!notifOpen && !profileOpen) return undefined;
+    const onEscape = (event) => {
+      if (event.key !== 'Escape') return;
+      if (notifOpen) notifButtonRef.current?.focus();
+      if (profileOpen) profileButtonRef.current?.focus();
+      setNotifOpen(false);
+      setProfileOpen(false);
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [notifOpen, profileOpen]);
+
+  useEffect(() => {
     const close = (event) => {
       if (notifRef.current && !notifRef.current.contains(event.target)) {
         setNotifOpen(false);
@@ -280,7 +295,10 @@ export default function Header({ setMobileOpen, mobileOpen = false, setActive })
 
   const handleOpenNotification = (item) => {
     markAsRead(item.id);
-    setActive?.(item.type === 'assignment' ? 'tasks' : item.type === 'schedule' ? 'calendar' : 'announcements');
+    navigateTo?.(
+      item.type === 'assignment' ? 'tasks' : item.type === 'schedule' ? 'calendar' : 'announcements',
+      item.source_id
+    );
     setNotifOpen(false);
   };
 
@@ -293,19 +311,20 @@ export default function Header({ setMobileOpen, mobileOpen = false, setActive })
           aria-label="Buka menu"
           aria-controls="mobile-navigation"
           aria-expanded={mobileOpen}
-          className="grid h-10 w-10 place-items-center rounded-2xl bg-slate-100 text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 lg:hidden"
+          className="grid h-11 w-11 place-items-center rounded-xl bg-slate-100 text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 lg:hidden"
         >
           <Menu size={20} />
         </button>
 
         <h1 className="truncate text-base font-bold tracking-tight text-slate-950 dark:text-white md:text-lg">
-          REKAYASA PERANGKAT LUNAK KRIPTO
+          {({ dashboard: 'Beranda', calendar: 'Kalender', courses: 'Mata Kuliah', tasks: 'Tugas', practice: 'Latihan Soal', groups: 'Kelompok', announcements: 'Pengumuman', members: 'Anggota', spin: 'Spin', settings: 'Pengaturan' })[active] || 'ClassHub'}
         </h1>
       </div>
 
       <div className="flex shrink-0 items-center gap-3">
         <div className="relative" ref={notifRef}>
           <button
+            ref={notifButtonRef}
             type="button"
             onClick={() => {
               setNotifOpen((value) => !value);
@@ -314,6 +333,8 @@ export default function Header({ setMobileOpen, mobileOpen = false, setActive })
             className="relative grid h-12 w-12 place-items-center rounded-2xl bg-slate-50 text-slate-700 transition hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
             title="Notifikasi"
             aria-label={unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi'}
+            aria-expanded={notifOpen}
+            aria-controls="notification-panel"
           >
             <Bell size={21} />
 
@@ -325,7 +346,7 @@ export default function Header({ setMobileOpen, mobileOpen = false, setActive })
           </button>
 
           {notifOpen && (
-            <div className="absolute right-0 top-14 z-50 w-[min(92vw,560px)] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div id="notification-panel" role="region" aria-label="Notifikasi terbaru" className="absolute right-0 top-14 z-50 w-[min(92vw,560px)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
               <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -344,7 +365,7 @@ export default function Header({ setMobileOpen, mobileOpen = false, setActive })
                       onClick={markAllAsRead}
                       className="shrink-0 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                     >
-                      Tandai semua
+                      Tandai semua dibaca
                     </button>
                   )}
                 </div>
@@ -374,6 +395,7 @@ export default function Header({ setMobileOpen, mobileOpen = false, setActive })
 
         <div className="relative" ref={profileRef}>
           <button
+            ref={profileButtonRef}
             type="button"
             onClick={() => {
               setProfileOpen((value) => !value);
@@ -381,6 +403,8 @@ export default function Header({ setMobileOpen, mobileOpen = false, setActive })
             }}
             className="flex items-center gap-3 rounded-2xl px-1.5 py-1 transition hover:bg-slate-50 dark:hover:bg-slate-800"
             aria-label={`Info akun ${profile?.nickname || profile?.full_name || 'User'}`}
+            aria-expanded={profileOpen}
+            aria-controls="profile-panel"
           >
             <span className="grid h-12 w-12 place-items-center rounded-full bg-blue-800 text-white dark:bg-blue-600">
               <UserRound size={22} />
@@ -392,7 +416,7 @@ export default function Header({ setMobileOpen, mobileOpen = false, setActive })
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 top-14 z-50 w-[min(92vw,440px)] rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div id="profile-panel" role="region" aria-label="Info akun" className="absolute right-0 top-14 z-50 w-[min(92vw,440px)] rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
               <p className="text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
                 Info Akun
               </p>
@@ -417,7 +441,7 @@ export default function Header({ setMobileOpen, mobileOpen = false, setActive })
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100 dark:bg-red-950 dark:text-red-200 dark:hover:bg-red-900"
               >
                 <LogOut size={18} />
-                Logout
+                Keluar
               </button>
             </div>
           )}

@@ -1,3 +1,4 @@
+import RetryNotice from '../components/RetryNotice.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
@@ -97,6 +98,7 @@ export default function MembersPage() {
     is_paused: false
   });
   const [message, setMessage] = useState('');
+  const [loadError, setLoadError] = useState(false);
 
   const load = async () => {
     const [memberRes, settingRes] = await Promise.all([
@@ -112,8 +114,7 @@ export default function MembersPage() {
         .maybeSingle()
     ]);
 
-    if (memberRes.error) alert(memberRes.error.message);
-    if (settingRes.error) alert(settingRes.error.message);
+    setLoadError(Boolean(memberRes.error || settingRes.error));
 
     setMembers(memberRes.data || []);
 
@@ -230,7 +231,7 @@ export default function MembersPage() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-slate-50 p-4 dark:bg-slate-950">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-slate-50 p-4 md:overflow-hidden dark:bg-slate-950">
       <div className="mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -334,14 +335,29 @@ export default function MembersPage() {
         />
       </div>
 
+      {loadError && <div className="mb-4"><RetryNotice onRetry={load} /></div>}
+
       {message && (
         <p className="mb-3 shrink-0 text-sm font-medium text-slate-500 dark:text-slate-400">
           {message}
         </p>
       )}
 
-      <div className="min-h-0 flex-1 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="h-full overflow-auto">
+      <div className="min-h-[280px] flex-1 rounded-2xl border border-slate-200 bg-white shadow-sm md:min-h-0 md:overflow-hidden dark:border-slate-800 dark:bg-slate-900">
+        <div className="space-y-2 p-3 md:hidden">
+          {filteredMembers.length === 0 ? <p className="p-4 text-sm text-slate-500 dark:text-slate-400">Tidak ada anggota yang cocok.</p> : filteredMembers.map((member) => {
+            const index = members.findIndex((item) => item.id === member.id);
+            const status = getRotationStatus(index, members.length, setting);
+            return <article key={member.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{member.full_name || '-'}</h3>
+                <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold ${getStatusClass(status)}`}>{status}</span>
+              </div>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">NPM {member.npm || '-'} · {member.nickname || 'Tanpa panggilan'}</p>
+            </article>;
+          })}
+        </div>
+        <div className="hidden h-full overflow-auto md:block">
           <table className="min-w-full border-collapse text-sm">
             <thead className="sticky top-0 z-10 bg-white dark:bg-slate-900">
               <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400">

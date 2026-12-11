@@ -1,3 +1,4 @@
+import { notify, confirmAction } from '../lib/feedback.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase.js';
@@ -12,6 +13,8 @@ import {
   toISODate
 } from '../utils/date.js';
 import { sendTelegramNotification } from '../lib/telegram.js';
+import RetryNotice from '../components/RetryNotice.jsx';
+import LoadingState from '../components/LoadingState.jsx';
 import { safeExternalUrl } from '../utils/safeUrl.js';
 
 function getShiftedWeekDays(offset = 0) {
@@ -57,11 +60,11 @@ function hasValidNote(value) {
 
 function getStatusLabel(status) {
   if (status === 'done') return 'Selesai';
-  if (status === 'on_progress') return 'On Progress';
+  if (status === 'on_progress') return 'Sedang Dikerjakan';
   return 'Belum Mulai';
 }
 
-export default function CalendarPage() {
+export default function CalendarPage({ route, navigateTo }) {
   const { profile } = useAuth();
 
   const [tab, setTab] = useState('weekly');
@@ -73,6 +76,9 @@ export default function CalendarPage() {
   const [selected, setSelected] = useState(null);
   const [modal, setModal] = useState(null);
   const [weekOffset, setWeekOffset] = useState(0);
+  const [linkError, setLinkError] = useState('');
+  const [loadError, setLoadError] = useState(false);
+  const [dataReady, setDataReady] = useState(false);
 
   const days = useMemo(() => getShiftedWeekDays(weekOffset), [weekOffset]);
 
@@ -115,11 +121,7 @@ export default function CalendarPage() {
           .order('deadline', { ascending: true })
       ]);
 
-    if (courseRes.error) alert(courseRes.error.message);
-    if (slotRes.error) alert(slotRes.error.message);
-    if (weeklyRes.error) alert(weeklyRes.error.message);
-    if (eventRes.error) alert(eventRes.error.message);
-    if (assignmentRes.error) alert(assignmentRes.error.message);
+    setLoadError([courseRes, slotRes, weeklyRes, eventRes, assignmentRes].some((result) => result.error));
 
     setCourses(courseRes.data || []);
     setSlots(slotRes.data || []);
@@ -156,17 +158,65 @@ export default function CalendarPage() {
         title: item.title,
         course_name: item.courses?.name,
         event_date: item.deadline?.slice(0, 10),
-        deadlineLabel: `Deadline ${formatDateOnlyID(item.deadline)}`
+        deadlineLabel: `Tenggat ${formatDateOnlyID(item.deadline)}`
       }))
     );
+    setDataReady(true);
   };
 
   useEffect(() => {
     load();
   }, [weekOffset]);
 
+  useEffect(() => {
+    if (!route?.detailId) {
+      setSelected(null);
+      setLinkError('');
+      return;
+    }
+
+    const match = events.find((item) => String(item.id) === route.detailId);
+    if (match) {
+      setSelected(match);
+      setLinkError('');
+      return;
+    }
+
+    let active = true;
+    const fetchEvent = async () => {
+      const { data, error } = await supabase.from('calendar_events').select(`
+        *, courses(name, lecturer, sks), profiles(nickname),
+        start_slot:time_slots!calendar_events_start_slot_id_fkey(*),
+        end_slot:time_slots!calendar_events_end_slot_id_fkey(*)
+      `).eq('id', route.detailId).maybeSingle();
+      if (!active) return;
+      if (error || !data) {
+        setLinkError('Jadwal pada tautan ini tidak ditemukan atau tidak bisa diakses.');
+        setSelected(null);
+      } else {
+        setLinkError('');
+        setSelected({ ...data, source: 'event', course_name: data.courses?.name,
+          start_time: data.start_slot?.start_time || data.custom_start_time,
+          end_time: data.end_slot?.end_time || data.custom_end_time });
+      }
+    };
+    fetchEvent();
+    return () => { active = false; };
+  }, [route?.detailId, events]);
+
+  const openItem = (item) => {
+    if (item.source === 'assignment') navigateTo('tasks', item.id);
+    else if (item.source === 'event') navigateTo('calendar', item.id);
+    else setSelected(item);
+  };
+
+  const closeItem = () => {
+    if (route?.detailId) navigateTo('calendar');
+    else setSelected(null);
+  };
+
   const deleteReplacementEvent = async (eventId) => {
-    const ok = window.confirm('Hapus jadwal pengganti ini?');
+    const ok = await confirmAction('Hapus jadwal pengganti ini?');
 
     if (!ok) return;
 
@@ -177,11 +227,14 @@ export default function CalendarPage() {
       .eq('created_by', profile.id);
 
     if (error) {
-      alert(error.message);
+      notify(error.message);
       return;
     }
 
     await load();
+    if (route?.detailId === String(eventId)) navigateTo('calendar');
+    else setSelected(null);
+    notify('Jadwal pengganti dihapus.', 'success');
   };
 
   const itemsByDay = useMemo(() => {
@@ -221,8 +274,10 @@ export default function CalendarPage() {
     return map;
   }, [weekly, events, assignments]);
 
+  if (!dataReady) return <LoadingState label="Memuat kalender kelas..." />;
+
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-slate-50 p-4 dark:bg-slate-950">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-slate-50 p-4 md:overflow-hidden dark:bg-slate-950">
       <div className="mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -245,6 +300,8 @@ export default function CalendarPage() {
         )}
       </div>
 
+      {loadError && <div className="mb-4"><RetryNotice onRetry={load} /></div>}
+
       <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
           <Tab id="weekly" tab={tab} setTab={setTab}>
@@ -259,6 +316,8 @@ export default function CalendarPage() {
         {tab === 'weekly' && (
           <div className="flex items-center gap-2">
             <button
+              type="button"
+              aria-label="Minggu sebelumnya"
               onClick={() => setWeekOffset((value) => value - 1)}
               className="rounded-2xl border border-slate-200 bg-white p-2.5 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
@@ -273,6 +332,8 @@ export default function CalendarPage() {
             </button>
 
             <button
+              type="button"
+              aria-label="Minggu berikutnya"
               onClick={() => setWeekOffset((value) => value + 1)}
               className="rounded-2xl border border-slate-200 bg-white p-2.5 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
@@ -282,13 +343,15 @@ export default function CalendarPage() {
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-hidden">
+      {linkError && <p role="status" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">{linkError}</p>}
+
+      <div className="min-h-[360px] flex-1 md:min-h-0 md:overflow-hidden">
         {tab === 'weekly' && (
-          <div className="h-full rounded-3xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="rounded-2xl bg-white md:h-full dark:bg-slate-900">
             <WeeklyCalendar
               days={days}
               itemsByDay={itemsByDay}
-              onSelect={setSelected}
+              onSelect={openItem}
             />
           </div>
         )}
@@ -298,13 +361,14 @@ export default function CalendarPage() {
             events={events}
             profile={profile}
             onDelete={deleteReplacementEvent}
+            onSelect={openItem}
           />
         )}
       </div>
 
       <Modal
         open={!!selected}
-        onClose={() => setSelected(null)}
+        onClose={closeItem}
         title={selected?.source === 'assignment' ? 'Detail Tugas' : 'Detail Jadwal'}
       >
         {selected && selected.source === 'assignment' && (
@@ -429,9 +493,9 @@ function InfoBox({ label, value }) {
   );
 }
 
-function ListEvents({ events, profile, onDelete }) {
+function ListEvents({ events, profile, onDelete, onSelect }) {
   return (
-    <div className="h-full overflow-y-auto rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:h-full md:overflow-y-auto dark:border-slate-800 dark:bg-slate-900">
       {events.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
           Belum ada jadwal pengganti minggu ini.
@@ -447,12 +511,12 @@ function ListEvents({ events, profile, onDelete }) {
                 className="flex items-start justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"
               >
                 <div className="min-w-0">
-                  <p>
+                  <button type="button" onClick={() => onSelect(item)} className="text-left hover:text-blue-700 dark:hover:text-blue-300">
                     <b className="font-semibold text-slate-900 dark:text-white">
                       {item.course_name}
                     </b>{' '}
                     — {item.event_date} — {formatScheduleTime(item)}
-                  </p>
+                  </button>
 
                   <p className="mt-1 text-slate-500 dark:text-slate-400">
                     Ditambahkan oleh {item.profiles?.nickname || '-'}
@@ -496,9 +560,18 @@ function ReplacementForm({ courses, slots, profile, onDone }) {
   });
 
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const submit = async (e) => {
     e.preventDefault();
+    setFormError('');
+
+    const start = slots.find((slot) => String(slot.id) === String(f.start_slot_id));
+    const end = slots.find((slot) => String(slot.id) === String(f.end_slot_id));
+    if (start && end && start.start_time >= end.end_time) {
+      setFormError('Jam selesai harus setelah jam mulai.');
+      return;
+    }
 
     setLoading(true);
 
@@ -514,7 +587,7 @@ function ReplacementForm({ courses, slots, profile, onDone }) {
 
     if (error) {
       setLoading(false);
-      alert(error.message);
+      setFormError(`Jadwal belum tersimpan: ${error.message}`);
       return;
     }
 
@@ -537,6 +610,7 @@ function ReplacementForm({ courses, slots, profile, onDone }) {
     });
 
     setLoading(false);
+    notify('Jadwal pengganti disimpan.', 'success');
     onDone();
   };
 
@@ -588,6 +662,7 @@ function ReplacementForm({ courses, slots, profile, onDone }) {
         <div className="mt-2 flex gap-2">
           <button
             type="button"
+            aria-pressed={f.mode === 'online'}
             onClick={() => setF({ ...f, mode: 'online' })}
             className={f.mode === 'online' ? 'btn-primary' : 'btn-secondary'}
           >
@@ -596,6 +671,7 @@ function ReplacementForm({ courses, slots, profile, onDone }) {
 
           <button
             type="button"
+            aria-pressed={f.mode === 'offline'}
             onClick={() => setF({ ...f, mode: 'offline' })}
             className={f.mode === 'offline' ? 'btn-primary' : 'btn-secondary'}
           >
@@ -612,6 +688,8 @@ function ReplacementForm({ courses, slots, profile, onDone }) {
           onChange={(e) => setF({ ...f, notes: e.target.value })}
         />
       </label>
+
+      {formError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{formError}</p>}
 
       <button disabled={loading} className="btn-primary w-full">
         {loading ? 'Menyimpan...' : 'Simpan'}

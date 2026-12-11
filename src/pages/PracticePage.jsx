@@ -58,7 +58,7 @@ export default function PracticePage() {
   const [selected, setSelected] = useState(practices[0]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-slate-50 p-4 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-slate-50 p-4 text-slate-900 lg:overflow-hidden dark:bg-slate-950 dark:text-slate-50">
       <div className="mb-4 shrink-0">
         <h2 className="text-xl font-bold text-slate-900 dark:text-white">
           Latihan Soal
@@ -71,7 +71,7 @@ export default function PracticePage() {
       </div>
 
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
-        <aside className="min-h-0 overflow-y-auto rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <aside className="max-h-[360px] min-h-0 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:max-h-none dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-4 flex items-center gap-3">
             <div className="grid h-11 w-11 place-items-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200">
               <BookOpenCheck size={22} />
@@ -128,7 +128,7 @@ export default function PracticePage() {
           </div>
         </aside>
 
-        <section className="min-h-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <section className="min-h-[68vh] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:min-h-0 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
             <div className="flex min-w-0 items-center gap-3">
               <div className="hidden h-10 w-10 place-items-center rounded-2xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:grid">
@@ -161,7 +161,7 @@ export default function PracticePage() {
             key={selected.id}
             title={selected.title}
             src={selected.url}
-            className="h-[calc(100%-65px)] w-full border-0 bg-white"
+            className="h-[calc(68vh-65px)] w-full border-0 bg-white lg:h-[calc(100%-65px)]"
           />
         </section>
       </div>

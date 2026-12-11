@@ -1,8 +1,8 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import Header from '../components/Header.jsx';
 import Sidebar from '../components/Sidebar.jsx';
-import Modal from '../components/Modal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useAppRoute } from '../hooks/useAppRoute.js';
 
 const pageMap = {
   dashboard: lazy(() => import('./DashboardPage.jsx')),
@@ -31,11 +31,12 @@ function applyAppearance(profile) {
 }
 
 export default function DashboardShell() {
-  const [active, setActive] = useState('dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobilePanelRef = useRef(null);
   const menuTriggerRef = useRef(null);
-  const { profile, showWelcome, setShowWelcome } = useAuth();
+  const { profile } = useAuth();
+  const { route, navigateTo } = useAppRoute();
+  const active = route.page;
 
   const Page = pageMap[active] || pageMap.dashboard;
 
@@ -88,7 +89,7 @@ export default function DashboardShell() {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
-      <Sidebar active={active} setActive={setActive} />
+      <Sidebar active={active} setActive={navigateTo} />
 
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
@@ -110,7 +111,7 @@ export default function DashboardShell() {
               mobile
               active={active}
               setActive={(key) => {
-                setActive(key);
+                navigateTo(key);
                 setMobileOpen(false);
               }}
             />
@@ -119,33 +120,15 @@ export default function DashboardShell() {
       )}
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header setMobileOpen={setMobileOpen} mobileOpen={mobileOpen} setActive={setActive} />
+        <Header setMobileOpen={setMobileOpen} mobileOpen={mobileOpen} navigateTo={navigateTo} active={active} />
 
         <div className="min-h-0 flex-1 overflow-hidden">
           <Suspense fallback={<div role="status" className="p-6 text-sm text-slate-500 dark:text-slate-400">Memuat halaman...</div>}>
-            <Page />
+            <Page route={route} navigateTo={navigateTo} />
           </Suspense>
         </div>
       </main>
 
-      <Modal
-        open={showWelcome}
-        onClose={() => setShowWelcome(false)}
-        title=""
-        ariaLabel="Selamat datang"
-        maxWidth="max-w-md"
-        closeOnEscape={false}
-      >
-        <div className="py-7 text-center">
-          <p className="text-xl font-bold text-slate-900 dark:text-white">
-            Selamat datang, {profile?.nickname || 'Teman'}!
-          </p>
-
-          <p className="mx-auto mt-5 max-w-xs text-sm leading-6 text-slate-500 dark:text-slate-300">
-            Semoga harimu produktif. Jangan lupa cek jadwal dan tugas hari ini, ya.
-          </p>
-        </div>
-      </Modal>
     </div>
   );
 }

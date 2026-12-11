@@ -107,7 +107,7 @@ export default function LoginPage() {
           aria-label="Registrasi akun (klik dua kali logo atau tekan Enter)"
         />
 
-        <h1 className="mb-8 text-center text-lg font-black tracking-wide text-slate-900 dark:text-white">
+        <h1 className="mb-8 text-center text-lg font-bold tracking-wide text-slate-900 dark:text-white">
           REKAYASA PERANGKAT LUNAK KRIPTO
         </h1>
 
@@ -142,7 +142,7 @@ export default function LoginPage() {
           )}
 
           <button disabled={loading} className="btn-primary w-full">
-            {loading ? 'Memproses...' : 'Login'}
+            {loading ? 'Memproses...' : 'Masuk'}
           </button>
         </div>
       </form>
@@ -150,7 +150,7 @@ export default function LoginPage() {
       <Modal open={regOpen} onClose={closeReg} title={success ? '' : 'Registrasi Akun'} ariaLabel="Registrasi berhasil">
         {success ? (
           <div className="py-8 text-center">
-            <p className="text-lg font-black text-slate-900 dark:text-white">
+            <p className="text-lg font-bold text-slate-900 dark:text-white">
               Pendaftaran/Registrasi Berhasil
             </p>
 
