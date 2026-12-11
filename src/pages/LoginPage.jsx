@@ -95,10 +95,16 @@ export default function LoginPage() {
         <button
           type="button"
           onDoubleClick={() => setRegOpen(true)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              setRegOpen(true);
+            }
+          }}
           onContextMenu={(e) => e.preventDefault()}
           className="mx-auto mb-6 block h-28 w-44 cursor-default select-none border-0 bg-transparent bg-contain bg-center bg-no-repeat p-0 shadow-none outline-none md:h-32 md:w-52"
           style={{ backgroundImage: "url('/assets/logo.png')" }}
-          aria-label="Logo RPL Kripto"
+          aria-label="Registrasi akun (klik dua kali logo atau tekan Enter)"
         />
 
         <h1 className="mb-8 text-center text-lg font-black tracking-wide text-slate-900 dark:text-white">
@@ -113,6 +119,7 @@ export default function LoginPage() {
               onChange={(e) => setNpm(e.target.value)}
               className="input mt-1"
               autoComplete="username"
+              required
             />
           </label>
 
@@ -124,11 +131,12 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               className="input mt-1"
               autoComplete="current-password"
+              required
             />
           </label>
 
           {error && !regOpen && (
-            <p className="text-sm font-semibold text-red-600 dark:text-red-300">
+            <p role="alert" className="text-sm font-semibold text-red-600 dark:text-red-300">
               {error}
             </p>
           )}
@@ -139,7 +147,7 @@ export default function LoginPage() {
         </div>
       </form>
 
-      <Modal open={regOpen} onClose={closeReg} title={success ? '' : 'Registrasi Akun'}>
+      <Modal open={regOpen} onClose={closeReg} title={success ? '' : 'Registrasi Akun'} ariaLabel="Registrasi berhasil">
         {success ? (
           <div className="py-8 text-center">
             <p className="text-lg font-black text-slate-900 dark:text-white">
@@ -157,6 +165,7 @@ export default function LoginPage() {
               <input
                 required
                 className="input mt-1"
+                autoComplete="name"
                 value={reg.full_name}
                 onChange={(e) => setReg({ ...reg, full_name: e.target.value })}
               />
@@ -167,6 +176,7 @@ export default function LoginPage() {
               <input
                 required
                 className="input mt-1"
+                autoComplete="nickname"
                 value={reg.nickname}
                 onChange={(e) => setReg({ ...reg, nickname: e.target.value })}
               />
@@ -177,6 +187,7 @@ export default function LoginPage() {
               <input
                 required
                 className="input mt-1"
+                autoComplete="username"
                 value={reg.npm}
                 onChange={(e) => setReg({ ...reg, npm: e.target.value })}
               />
@@ -188,6 +199,7 @@ export default function LoginPage() {
                 required
                 type="password"
                 className="input mt-1"
+                autoComplete="new-password"
                 value={reg.password}
                 onChange={(e) => setReg({ ...reg, password: e.target.value })}
               />
@@ -199,6 +211,7 @@ export default function LoginPage() {
                 required
                 type="password"
                 className="input mt-1"
+                autoComplete="new-password"
                 value={reg.confirm}
                 onChange={(e) => setReg({ ...reg, confirm: e.target.value })}
               />
@@ -210,6 +223,7 @@ export default function LoginPage() {
                 required
                 placeholder="dd/mm/yyyy"
                 className="input mt-1"
+                inputMode="numeric"
                 value={reg.birth}
                 onChange={(e) => setReg({ ...reg, birth: e.target.value })}
               />
@@ -220,7 +234,7 @@ export default function LoginPage() {
             </label>
 
             {error && (
-              <p className="text-sm font-semibold text-red-600 dark:text-red-300">
+              <p role="alert" className="text-sm font-semibold text-red-600 dark:text-red-300">
                 {error}
               </p>
             )}

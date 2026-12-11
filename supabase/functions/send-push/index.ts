@@ -115,12 +115,14 @@ async function getFirebaseAccessToken() {
 }
 
 async function sendToFcm({
+  accessToken,
   token,
   title,
   body,
   url,
   type
 }: {
+  accessToken: string;
   token: string;
   title: string;
   body: string;
@@ -132,8 +134,6 @@ async function sendToFcm({
   if (!projectId) {
     throw new Error('FIREBASE_PROJECT_ID belum diset.');
   }
-
-  const accessToken = await getFirebaseAccessToken();
 
   const res = await fetch(
     `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
@@ -272,12 +272,15 @@ Deno.serve(async (req) => {
       );
     }
 
+    // One OAuth exchange per request, including broadcasts to multiple devices.
+    const accessToken = await getFirebaseAccessToken();
     let sent = 0;
     let failed = 0;
     const errors = [];
 
     for (const item of tokens) {
       const result = await sendToFcm({
+        accessToken,
         token: item.token,
         title,
         body,

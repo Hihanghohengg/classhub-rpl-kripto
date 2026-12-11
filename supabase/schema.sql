@@ -1,3 +1,20 @@
+-- Bootstrap legacy untuk project KOSONG saja. Jangan jalankan pada database produksi.
+-- Gagal sebelum DROP apa pun jika salah satu tabel ClassHub sudah ada.
+do $$
+declare
+  table_name text;
+begin
+  foreach table_name in array array[
+    'group_members', 'generated_groups', 'group_sessions', 'course_meetings',
+    'announcements', 'assignments', 'calendar_events', 'weekly_schedules',
+    'time_slots', 'courses', 'user_credentials', 'profiles'
+  ] loop
+    if to_regclass(format('public.%I', table_name)) is not null then
+      raise exception 'ClassHub tables already exist. Stop: schema.sql is bootstrap-only and destructive.';
+    end if;
+  end loop;
+end $$;
+
 create extension if not exists pgcrypto;
 
 drop table if exists group_members cascade;

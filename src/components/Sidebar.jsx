@@ -27,7 +27,7 @@ const menus = [
 export default function Sidebar({ active, setActive, mobile = false }) {
   return (
     <aside
-      className={`h-screen w-[220px] shrink-0 border-r border-slate-200 bg-white px-3 py-4 dark:border-slate-800 dark:bg-slate-900 ${
+      className={`h-full w-[220px] shrink-0 border-r border-slate-200 bg-white px-3 py-4 dark:border-slate-800 dark:bg-slate-900 ${
         mobile ? 'flex flex-col' : 'hidden lg:flex lg:flex-col'
       }`}
     >
@@ -60,6 +60,7 @@ export default function Sidebar({ active, setActive, mobile = false }) {
               key={item.key}
               type="button"
               onClick={() => setActive(item.key)}
+              aria-current={isActive ? 'page' : undefined}
               className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition ${
                 isActive
                   ? 'bg-sky-100 text-blue-900 dark:bg-blue-900 dark:text-white'
@@ -76,6 +77,7 @@ export default function Sidebar({ active, setActive, mobile = false }) {
       <button
         type="button"
         onClick={() => setActive('settings')}
+        aria-current={active === 'settings' ? 'page' : undefined}
         className={`mt-3 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition ${
           active === 'settings'
             ? 'bg-sky-100 text-blue-900 dark:bg-blue-900 dark:text-white'

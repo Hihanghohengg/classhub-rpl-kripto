@@ -156,7 +156,7 @@ function normalizeNotificationRows({ assignments = [], events = [], announcement
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 }
 
-export default function Header({ setMobileOpen }) {
+export default function Header({ setMobileOpen, mobileOpen = false, setActive }) {
   const { profile, logout } = useAuth();
 
   const notifRef = useRef(null);
@@ -280,6 +280,8 @@ export default function Header({ setMobileOpen }) {
 
   const handleOpenNotification = (item) => {
     markAsRead(item.id);
+    setActive?.(item.type === 'assignment' ? 'tasks' : item.type === 'schedule' ? 'calendar' : 'announcements');
+    setNotifOpen(false);
   };
 
   return (
@@ -288,6 +290,9 @@ export default function Header({ setMobileOpen }) {
         <button
           type="button"
           onClick={() => setMobileOpen?.(true)}
+          aria-label="Buka menu"
+          aria-controls="mobile-navigation"
+          aria-expanded={mobileOpen}
           className="grid h-10 w-10 place-items-center rounded-2xl bg-slate-100 text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 lg:hidden"
         >
           <Menu size={20} />
@@ -308,6 +313,7 @@ export default function Header({ setMobileOpen }) {
             }}
             className="relative grid h-12 w-12 place-items-center rounded-2xl bg-slate-50 text-slate-700 transition hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
             title="Notifikasi"
+            aria-label={unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi'}
           >
             <Bell size={21} />
 
@@ -357,7 +363,6 @@ export default function Header({ setMobileOpen }) {
                         item={item}
                         isRead={readIds.includes(item.id)}
                         onOpen={() => handleOpenNotification(item)}
-                        onMarkRead={() => markAsRead(item.id)}
                       />
                     ))}
                   </div>
@@ -375,6 +380,7 @@ export default function Header({ setMobileOpen }) {
               setNotifOpen(false);
             }}
             className="flex items-center gap-3 rounded-2xl px-1.5 py-1 transition hover:bg-slate-50 dark:hover:bg-slate-800"
+            aria-label={`Info akun ${profile?.nickname || profile?.full_name || 'User'}`}
           >
             <span className="grid h-12 w-12 place-items-center rounded-full bg-blue-800 text-white dark:bg-blue-600">
               <UserRound size={22} />
@@ -421,7 +427,7 @@ export default function Header({ setMobileOpen }) {
   );
 }
 
-function NotificationItem({ item, isRead, onOpen, onMarkRead }) {
+function NotificationItem({ item, isRead, onOpen }) {
   const Icon = getNotificationIcon(item.type);
 
   return (
@@ -477,29 +483,9 @@ function NotificationItem({ item, isRead, onOpen, onMarkRead }) {
               {formatDateTime(item.created_at)}
             </span>
 
-            {isRead ? (
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                Sudah dibaca
-              </span>
-            ) : (
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onMarkRead();
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.stopPropagation();
-                    onMarkRead();
-                  }
-                }}
-                className="rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900"
-              >
-                Tandai dibaca
-              </span>
-            )}
+            <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${isRead ? 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' : 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-200'}`}>
+              {isRead ? 'Sudah dibaca' : 'Buka dan tandai dibaca'}
+            </span>
           </div>
         </div>
       </div>
