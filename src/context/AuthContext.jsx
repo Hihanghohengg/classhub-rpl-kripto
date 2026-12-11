@@ -9,6 +9,7 @@ const STORAGE_KEY = 'classhub_user';
 export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sessionPassword, setSessionPassword] = useState('');
 
   useEffect(() => {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -32,6 +33,7 @@ export function AuthProvider({ children }) {
     const logoutByTimeout = () => {
       localStorage.removeItem(STORAGE_KEY);
       setProfile(null);
+      setSessionPassword('');
     };
 
     const resetTimer = () => {
@@ -80,6 +82,7 @@ export function AuthProvider({ children }) {
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
     setProfile(user);
+    setSessionPassword(password);
   };
 
   const register = async ({
@@ -107,6 +110,7 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     localStorage.removeItem(STORAGE_KEY);
     setProfile(null);
+    setSessionPassword('');
   };
 
   const refreshProfile = async () => {
@@ -132,6 +136,8 @@ export function AuthProvider({ children }) {
     () => ({
       session: profile ? { user: profile } : null,
       profile,
+      sessionPassword,
+      setSessionPassword,
       loading,
       login,
       register,
@@ -139,7 +145,7 @@ export function AuthProvider({ children }) {
       refreshProfile,
       isAdmin: profile?.role === 'admin'
     }),
-    [profile, loading]
+    [profile, loading, sessionPassword]
   );
 
   return (
