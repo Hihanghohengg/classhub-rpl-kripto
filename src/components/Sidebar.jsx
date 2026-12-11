@@ -3,7 +3,6 @@ import {
   BookOpenCheck,
   CalendarDays,
   CheckSquare,
-  EyeOff,
   GraduationCap,
   Home,
   Megaphone,
@@ -32,7 +31,7 @@ const menuGroups = [
   ] }
 ];
 
-export default function Sidebar({ active, setActive, mobile = false, compact = false, onCompact, onHide, onClose }) {
+export default function Sidebar({ active, setActive, mobile = false, compact = false, onCompact, onClose }) {
   const rail = compact && !mobile;
   return (
     <aside
@@ -40,7 +39,7 @@ export default function Sidebar({ active, setActive, mobile = false, compact = f
         mobile ? 'flex flex-col' : 'hidden lg:flex lg:flex-col'
       } ${mobile ? 'w-full' : rail ? 'w-[72px]' : 'w-[232px]'}`}
     >
-      <div className={`mb-5 rounded-xl bg-blue-900 text-white dark:bg-blue-800 ${rail ? 'px-2 py-3' : 'px-3 py-3'}`}>
+      <div className={`mb-3 rounded-xl bg-blue-900 text-white dark:bg-blue-800 ${rail ? 'px-2 py-3' : 'px-3 py-3'}`}>
         <div className={`flex items-center ${rail ? 'justify-center' : 'gap-3'}`}>
           <img
             src="/assets/logo.png"
@@ -59,11 +58,9 @@ export default function Sidebar({ active, setActive, mobile = false, compact = f
         </div>
       </div>
 
-      {(mobile || onCompact) && <div className={`mb-3 flex ${rail ? 'flex-col' : 'justify-end'} gap-1 border-b border-slate-200 pb-3 dark:border-slate-800`}>
-        {mobile ? <button type="button" onClick={onClose} aria-label="Tutup navigasi" className="grid h-11 w-11 place-items-center self-end rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"><X size={19} /></button> : <>
-          <button type="button" onClick={onCompact} title={rail ? 'Perluas sidebar' : 'Perkecil sidebar'} aria-label={rail ? 'Perluas sidebar' : 'Perkecil sidebar'} className="grid h-11 w-11 place-items-center self-end rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">{rail ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}</button>
-          <button type="button" onClick={onHide} title="Sembunyikan sidebar" aria-label="Sembunyikan sidebar" className="grid h-11 w-11 place-items-center self-end rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"><EyeOff size={19} /></button>
-        </>}
+      {(mobile || onCompact) && <div className="mb-3 flex justify-end border-b border-slate-200 pb-2 dark:border-slate-800">
+        {mobile ? <button type="button" onClick={onClose} aria-label="Tutup navigasi" className="grid h-11 w-11 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"><X size={19} /></button> :
+          <button type="button" onClick={onCompact} title={rail ? 'Perluas sidebar' : 'Ringkas sidebar'} aria-label={rail ? 'Perluas sidebar' : 'Ringkas sidebar'} aria-pressed={rail} className="grid h-11 w-11 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">{rail ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}</button>}
       </div>}
 
       <nav className={`flex-1 space-y-5 overflow-y-auto ${rail ? '' : 'pr-1'}`} aria-label="Navigasi utama">

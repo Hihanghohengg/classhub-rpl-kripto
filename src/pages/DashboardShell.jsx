@@ -3,6 +3,7 @@ import Header from '../components/Header.jsx';
 import Sidebar from '../components/Sidebar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useAppRoute } from '../hooks/useAppRoute.js';
+import { applyAppearance, readAppearance, saveAppearance } from '../utils/appearance.js';
 
 const pageMap = {
   dashboard: lazy(() => import('./DashboardPage.jsx')),
@@ -17,25 +18,12 @@ const pageMap = {
   settings: lazy(() => import('./SettingsPage.jsx'))
 };
 
-function applyAppearance(profile) {
-  const root = document.documentElement;
-  const theme = profile?.theme_preference || 'light';
-  const fontSize = profile?.font_size_preference || 'normal';
-  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-
-  const shouldUseDark = theme === 'dark' || (theme === 'system' && prefersDark);
-
-  root.classList.toggle('dark', shouldUseDark);
-  root.classList.toggle('light', !shouldUseDark);
-  root.dataset.fontSize = fontSize;
-}
-
 export default function DashboardShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarMode, setSidebarMode] = useState(() => {
     try {
       const saved = localStorage.getItem('classhub_sidebar_mode');
-      return ['expanded', 'compact', 'hidden'].includes(saved) ? saved : 'expanded';
+      return saved === 'compact' || saved === 'hidden' ? 'compact' : 'expanded';
     } catch { return 'expanded'; }
   });
   const mobilePanelRef = useRef(null);
@@ -77,7 +65,7 @@ export default function DashboardShell() {
   }, [mobileOpen]);
 
   useEffect(() => {
-    applyAppearance(profile);
+    saveAppearance(readAppearance({ theme: profile?.theme_preference, font: profile?.font_size_preference }, profile?.id), profile?.id);
   }, [profile?.theme_preference, profile?.font_size_preference]);
 
   useEffect(() => {
@@ -86,8 +74,8 @@ export default function DashboardShell() {
     if (!media) return undefined;
 
     const handleChange = () => {
-      if (profile?.theme_preference === 'system') {
-        applyAppearance(profile);
+      if (readAppearance().theme === 'system') {
+        applyAppearance(readAppearance());
       }
     };
 
@@ -100,7 +88,7 @@ export default function DashboardShell() {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
-      {sidebarMode !== 'hidden' && <Sidebar active={active} setActive={navigateTo} compact={sidebarMode === 'compact'} onCompact={() => updateSidebar(sidebarMode === 'compact' ? 'expanded' : 'compact')} onHide={() => updateSidebar('hidden')} />}
+      <Sidebar active={active} setActive={navigateTo} compact={sidebarMode === 'compact'} onCompact={() => updateSidebar(sidebarMode === 'compact' ? 'expanded' : 'compact')} />
 
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
@@ -132,7 +120,7 @@ export default function DashboardShell() {
       )}
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header setMobileOpen={setMobileOpen} mobileOpen={mobileOpen} navigateTo={navigateTo} active={active} sidebarHidden={sidebarMode === 'hidden'} onShowSidebar={() => updateSidebar('expanded')} />
+        <Header setMobileOpen={setMobileOpen} mobileOpen={mobileOpen} navigateTo={navigateTo} active={active} />
 
         <div className="min-h-0 flex-1 overflow-hidden">
           <Suspense fallback={<div role="status" className="p-6 text-sm text-slate-500 dark:text-slate-400">Memuat halaman...</div>}>

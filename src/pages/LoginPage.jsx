@@ -10,6 +10,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [regOpen, setRegOpen] = useState(false);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [success, setSuccess] = useState(false);
   const [reg, setReg] = useState({
     full_name: '',
@@ -91,7 +92,7 @@ export default function LoginPage() {
 
   return (
     <div className="app-bg grid min-h-screen place-items-center p-4">
-      <form onSubmit={submitLogin} className="card w-full max-w-md p-8">
+      <form onSubmit={submitLogin} className="card w-full max-w-md p-6 shadow-sm sm:p-8">
         <button
           type="button"
           onDoubleClick={() => setRegOpen(true)}
@@ -102,14 +103,16 @@ export default function LoginPage() {
             }
           }}
           onContextMenu={(e) => e.preventDefault()}
-          className="mx-auto mb-6 block h-28 w-44 cursor-default select-none border-0 bg-transparent bg-contain bg-center bg-no-repeat p-0 shadow-none outline-none md:h-32 md:w-52"
+          className="mx-auto mb-5 block h-20 w-32 cursor-default select-none border-0 bg-transparent bg-contain bg-center bg-no-repeat p-0 shadow-none outline-none"
           style={{ backgroundImage: "url('/assets/logo.png')" }}
           aria-label="Registrasi akun (klik dua kali logo atau tekan Enter)"
         />
 
-        <h1 className="mb-8 text-center text-lg font-bold tracking-wide text-slate-900 dark:text-white">
-          REKAYASA PERANGKAT LUNAK KRIPTO
-        </h1>
+        <div className="mb-7 text-center">
+          <p className="text-sm font-semibold text-blue-700 dark:text-blue-300">ClassHub · RPL Kripto</p>
+          <h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">Masuk ke ruang kelas</h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Jadwal, tugas, dan kabar kelas dalam satu tempat.</p>
+        </div>
 
         <div className="space-y-4">
           <label className="block">
@@ -144,8 +147,17 @@ export default function LoginPage() {
           <button disabled={loading} className="btn-primary w-full">
             {loading ? 'Memproses...' : 'Masuk'}
           </button>
+          <button type="button" onClick={() => setRecoveryOpen(true)} className="block min-h-11 w-full text-center text-sm font-semibold text-blue-700 underline-offset-4 hover:underline dark:text-blue-300">Lupa password?</button>
         </div>
       </form>
+
+      <Modal open={recoveryOpen} onClose={() => setRecoveryOpen(false)} title="Bantuan masuk akun">
+        <div className="space-y-4 text-sm leading-6 text-slate-700 dark:text-slate-200">
+          <p>Pemulihan mandiri melalui Telegram sedang disiapkan. Untuk saat ini, hubungi pengurus melalui kanal kelas resmi agar kepemilikan akun bisa diverifikasi.</p>
+          <p className="rounded-xl bg-blue-50 p-4 text-blue-900 dark:bg-blue-950 dark:text-blue-100">Jangan kirim password lama, password baru, atau kode verifikasi kepada siapa pun.</p>
+          <button type="button" onClick={() => setRecoveryOpen(false)} className="btn-primary w-full">Kembali ke login</button>
+        </div>
+      </Modal>
 
       <Modal open={regOpen} onClose={closeReg} title={success ? '' : 'Registrasi Akun'} ariaLabel="Registrasi berhasil">
         {success ? (
