@@ -10,6 +10,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [regOpen, setRegOpen] = useState(false);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [success, setSuccess] = useState(false);
   const [reg, setReg] = useState({
     full_name: '',
@@ -107,9 +108,11 @@ export default function LoginPage() {
           aria-label="Registrasi akun (klik dua kali logo atau tekan Enter)"
         />
 
-        <h1 className="mb-8 text-center text-lg font-bold tracking-wide text-slate-900 dark:text-white">
-          REKAYASA PERANGKAT LUNAK KRIPTO
-        </h1>
+        <div className="mb-7 text-center">
+          <p className="text-sm font-semibold text-blue-700 dark:text-blue-300">ClassHub · RPL Kripto</p>
+          <h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">Masuk ke ruang kelas</h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Tugas, jadwal, dan informasi kelas dalam satu tempat.</p>
+        </div>
 
         <div className="space-y-4">
           <label className="block">
@@ -135,6 +138,10 @@ export default function LoginPage() {
             />
           </label>
 
+          <div className="text-right">
+            <button type="button" onClick={() => setRecoveryOpen(true)} className="min-h-11 text-sm font-semibold text-blue-700 underline-offset-4 hover:underline dark:text-blue-300">Lupa password?</button>
+          </div>
+
           {error && !regOpen && (
             <p role="alert" className="text-sm font-semibold text-red-600 dark:text-red-300">
               {error}
@@ -146,6 +153,14 @@ export default function LoginPage() {
           </button>
         </div>
       </form>
+
+      <Modal open={recoveryOpen} onClose={() => setRecoveryOpen(false)} title="Bantuan masuk akun">
+        <div className="space-y-4 text-sm leading-6 text-slate-700 dark:text-slate-200">
+          <p>Untuk sementara, minta bantuan pengurus melalui kanal kelas resmi. Pengurus perlu memastikan akun itu milikmu sebelum password diubah.</p>
+          <p className="rounded-xl bg-blue-50 p-4 text-blue-900 dark:bg-blue-950 dark:text-blue-100">Jangan kirim password lama, password baru, atau kode verifikasi ke grup maupun orang lain.</p>
+          <button type="button" onClick={() => setRecoveryOpen(false)} className="btn-primary w-full">Kembali ke login</button>
+        </div>
+      </Modal>
 
       <Modal open={regOpen} onClose={closeReg} title={success ? '' : 'Registrasi Akun'} ariaLabel="Registrasi berhasil">
         {success ? (
