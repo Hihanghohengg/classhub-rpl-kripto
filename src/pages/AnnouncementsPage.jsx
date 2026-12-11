@@ -115,6 +115,7 @@ export default function AnnouncementsPage({ route, navigateTo }) {
           ? await error.context.clone().json().catch(() => null) : null;
         setDirectoryError(detail?.error || 'Daftar anggota belum tersedia.');
         setMembers([]);
+        setSessionPassword('');
       } else {
         setDirectoryError('');
         setMembers(data.members || []);
