@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, CheckCircle2, Loader2 } from 'lucide-react';
+import { Bell, CheckCircle2, Loader2, Send } from 'lucide-react';
 import { supabase } from '../lib/supabase.js';
 import { requestNotificationToken } from '../lib/firebase.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -21,6 +21,10 @@ export default function SettingsPage() {
   const [notifMsg, setNotifMsg] = useState('');
   const [notifFormOpen, setNotifFormOpen] = useState(false);
   const [notifPassword, setNotifPassword] = useState('');
+  const [telegramPassword, setTelegramPassword] = useState('');
+  const [telegramCode, setTelegramCode] = useState('');
+  const [telegramError, setTelegramError] = useState('');
+  const [telegramBusy, setTelegramBusy] = useState(false);
 
   useEffect(() => {
     if (!profile) return;
@@ -42,7 +46,33 @@ export default function SettingsPage() {
     setNotifFormOpen(false);
     setNotifPassword('');
     setNotifMsg('');
+    setTelegramPassword('');
+    setTelegramCode('');
+    setTelegramError('');
   }, [profile?.id]);
+
+  const linkTelegram = async (event) => {
+    event.preventDefault();
+    setTelegramBusy(true);
+    setTelegramError('');
+    setTelegramCode('');
+    try {
+      const { data, error } = await supabase.functions.invoke('link-telegram', {
+        body: { npm: profile?.npm, password: telegramPassword }
+      });
+      if (error) {
+        const detail = error.context instanceof Response
+          ? await error.context.clone().json().catch(() => null) : null;
+        throw new Error(detail?.error || 'Penautan Telegram belum tersedia.');
+      }
+      setTelegramCode(data.code);
+    } catch (error) {
+      setTelegramError(error.message || 'Gagal membuat kode.');
+    } finally {
+      setTelegramPassword('');
+      setTelegramBusy(false);
+    }
+  };
 
   const save = async () => {
     if (!profile?.id) {
@@ -236,6 +266,44 @@ export default function SettingsPage() {
                 )}
               </div>
             </div>
+          </div>
+          <div className="card p-4">
+            <div className="flex items-center gap-3">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200">
+                <Send size={19} />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900 dark:text-white">Hubungkan Telegram pribadi</h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400">Untuk pemberitahuan khusus akunmu.</p>
+              </div>
+            </div>
+            <form onSubmit={linkTelegram} className="mt-4 space-y-3">
+              <label className="block">
+                <span className="label">Konfirmasi password akun</span>
+                <input type="password" autoComplete="current-password" required
+                  className="input mt-1" value={telegramPassword}
+                  onChange={(event) => setTelegramPassword(event.target.value)} />
+              </label>
+              <button type="submit" className="btn-primary" disabled={telegramBusy || !profile?.npm}>
+                {telegramBusy ? 'Membuat kode...' : 'Buat kode penautan'}
+              </button>
+            </form>
+            {telegramError && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-300">{telegramError}</p>}
+            {telegramCode && (
+              <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-900 dark:bg-blue-950/40">
+                <p className="text-sm text-slate-700 dark:text-slate-200">
+                  Buka chat pribadi bot ClassHub, lalu kirim perintah ini dalam 10 menit. Jangan kirim ke grup atau bagikan kodenya.
+                </p>
+                <code className="mt-3 block break-all rounded-lg bg-white px-3 py-2 text-sm text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+                  /link {telegramCode}
+                </code>
+                <button type="button" className="mt-3 text-sm font-semibold text-blue-700 underline dark:text-blue-300"
+                  onClick={() => navigator.clipboard.writeText(`/link ${telegramCode}`)
+                    .catch(() => setTelegramError('Salin perintah secara manual dari kotak di atas.'))}>
+                  Salin perintah
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
