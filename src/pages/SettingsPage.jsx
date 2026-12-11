@@ -30,6 +30,13 @@ export default function SettingsPage() {
   }, [profile]);
 
   useEffect(() => {
+    document.documentElement.dataset.fontSize = font;
+    return () => {
+      document.documentElement.dataset.fontSize = profile?.font_size_preference || 'normal';
+    };
+  }, [font, profile?.font_size_preference]);
+
+  useEffect(() => {
     checkNotificationStatus();
   }, [profile?.id]);
 
@@ -60,26 +67,32 @@ export default function SettingsPage() {
     setSaving(true);
     setMsg('');
 
-    const { error } = await supabase
-      .from('profiles')
-      .update({
-        theme_preference: theme,
-        font_size_preference: font,
-        full_name: fullName,
-        nickname,
-        birth_date: birth || null
-      })
-      .eq('id', profile.id);
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({
+          theme_preference: theme,
+          font_size_preference: font,
+          full_name: fullName,
+          nickname,
+          birth_date: birth || null
+        })
+        .eq('id', profile.id)
+        .select('font_size_preference, theme_preference')
+        .single();
 
-    setSaving(false);
+      if (error) throw error;
+      if (data.font_size_preference !== font || data.theme_preference !== theme) {
+        throw new Error('Pengaturan belum tersimpan. Coba lagi.');
+      }
 
-    if (error) {
-      setMsg(error.message);
-      return;
+      await refreshProfile();
+      setMsg('Pengaturan berhasil disimpan.');
+    } catch (error) {
+      setMsg(`Gagal menyimpan pengaturan: ${error.message || 'Coba lagi.'}`);
+    } finally {
+      setSaving(false);
     }
-
-    setMsg('Pengaturan berhasil disimpan.');
-    await refreshProfile();
   };
 
   const enableNotification = async () => {
@@ -168,6 +181,7 @@ export default function SettingsPage() {
                 <option value="normal">Normal</option>
                 <option value="large">Besar</option>
               </select>
+              <span className="mt-2 block text-sm text-slate-500 dark:text-slate-400">Pratinjau langsung. Tekan Simpan Perubahan agar berlaku saat dibuka lagi.</span>
             </label>
           </div>
 
