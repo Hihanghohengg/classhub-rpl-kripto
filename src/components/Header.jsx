@@ -303,7 +303,7 @@ export default function Header({ setMobileOpen, mobileOpen = false, navigateTo, 
   };
 
   return (
-    <header className="relative z-30 flex h-[72px] shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-900">
+    <header className="app-header relative z-30 flex h-[72px] shrink-0 items-center justify-between border-b px-4 sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
@@ -330,7 +330,7 @@ export default function Header({ setMobileOpen, mobileOpen = false, navigateTo, 
               setNotifOpen((value) => !value);
               setProfileOpen(false);
             }}
-            className="relative grid h-12 w-12 place-items-center rounded-2xl bg-slate-50 text-slate-700 transition hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+            className="app-icon-button relative grid h-11 w-11 place-items-center rounded-2xl transition sm:h-12 sm:w-12"
             title="Notifikasi"
             aria-label={unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi'}
             aria-expanded={notifOpen}
@@ -406,7 +406,7 @@ export default function Header({ setMobileOpen, mobileOpen = false, navigateTo, 
             aria-expanded={profileOpen}
             aria-controls="profile-panel"
           >
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-blue-800 text-white dark:bg-blue-600">
+            <span className="app-avatar grid h-11 w-11 place-items-center rounded-full text-white sm:h-12 sm:w-12">
               <UserRound size={22} />
             </span>
 

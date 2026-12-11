@@ -338,7 +338,7 @@ export default function SpinPage() {
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-slate-50 p-4 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
+    <div className="app-bg h-full overflow-y-auto p-4 sm:p-6">
       <div className="mx-auto max-w-7xl space-y-5">
         <section className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:flex-row lg:items-center lg:justify-between">
           <div>

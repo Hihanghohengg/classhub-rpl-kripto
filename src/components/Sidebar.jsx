@@ -35,17 +35,15 @@ export default function Sidebar({ active, setActive, mobile = false, compact = f
   const rail = compact && !mobile;
   return (
     <aside
-      className={`h-full shrink-0 border-r border-slate-200 bg-white py-4 dark:border-slate-800 dark:bg-slate-900 ${rail ? 'px-2' : 'px-3'} ${
+      className={`app-sidebar h-full shrink-0 border-r py-4 ${rail ? 'px-2' : 'px-3'} ${
         mobile ? 'flex flex-col' : 'hidden lg:flex lg:flex-col'
       } ${mobile ? 'w-full' : rail ? 'w-[72px]' : 'w-[232px]'}`}
     >
-      <div className={`mb-3 rounded-xl bg-blue-900 text-white dark:bg-blue-800 ${rail ? 'px-2 py-3' : 'px-3 py-3'}`}>
+      <div className={`app-brand mb-4 rounded-2xl text-white ${rail ? 'px-2 py-3' : 'px-3 py-3'}`}>
         <div className={`flex items-center ${rail ? 'justify-center' : 'gap-3'}`}>
-          <img
-            src="/assets/logo.png"
-            alt=""
-            className="h-9 w-9 shrink-0 object-contain"
-          />
+          <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/95">
+            <img src="/assets/logo.png" alt="" className="h-10 w-10 scale-[2.5] object-contain" />
+          </span>
 
           {!rail && <div className="min-w-0">
             <div className="truncate text-lg font-bold leading-none">
@@ -73,9 +71,7 @@ export default function Sidebar({ active, setActive, mobile = false, compact = f
                 const isActive = active === item.key;
                 return (
                   <button key={item.key} type="button" onClick={() => setActive(item.key)} aria-current={isActive ? 'page' : undefined} aria-label={rail ? item.label : undefined} title={rail ? item.label : undefined}
-                    className={`flex min-h-11 w-full items-center gap-3 rounded-xl border-l-[3px] text-sm font-semibold transition ${rail ? 'justify-center px-1' : 'px-3'} ${isActive
-                      ? 'border-blue-700 bg-blue-50 text-blue-900 dark:border-blue-400 dark:bg-blue-950 dark:text-blue-100'
-                      : 'border-transparent text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
+                    className={`flex min-h-11 w-full items-center gap-3 rounded-xl border-l-[3px] text-sm font-semibold transition ${rail ? 'justify-center px-1' : 'px-3'} ${isActive ? 'app-nav-active' : 'app-nav-idle'}`}>
                     <Icon size={18} />
                     {!rail && <span className="truncate">{item.label}</span>}
                   </button>
@@ -92,11 +88,7 @@ export default function Sidebar({ active, setActive, mobile = false, compact = f
         aria-current={active === 'settings' ? 'page' : undefined}
         aria-label={rail ? 'Pengaturan' : undefined}
         title={rail ? 'Pengaturan' : undefined}
-        className={`mt-3 flex min-h-11 w-full items-center gap-3 rounded-xl border-l-[3px] text-sm font-semibold transition ${rail ? 'justify-center px-1' : 'px-3'} ${
-          active === 'settings'
-            ? 'border-blue-700 bg-blue-50 text-blue-900 dark:border-blue-400 dark:bg-blue-950 dark:text-blue-100'
-            : 'border-transparent text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-        }`}
+        className={`mt-3 flex min-h-11 w-full items-center gap-3 rounded-xl border-l-[3px] text-sm font-semibold transition ${rail ? 'justify-center px-1' : 'px-3'} ${active === 'settings' ? 'app-nav-active' : 'app-nav-idle'}`}
       >
         <Settings size={18} />
         {!rail && <span>Pengaturan</span>}
