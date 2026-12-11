@@ -48,6 +48,25 @@ serve(async (req) => {
         });
       };
 
+      // The one-time code must be sent by the Telegram account in a private chat.
+      // A public username alone cannot establish ownership or receive bot DMs.
+      if (/^\/link(?:@[\w_]+)?(?:\s|$)/i.test(text)) {
+        if (update.message.chat.type !== 'private') return new Response('OK', { status: 200 });
+        const code = /^\/link(?:@[\w_]+)?\s+([0-9a-f]{48})$/i.exec(text)?.[1]?.toLowerCase();
+        if (!code || !Number.isSafeInteger(update.message.from?.id) ||
+            update.message.from.id !== chatId) {
+          await sendMessage('Kode tidak valid. Salin perintah /link dari pengaturan ClassHub.');
+          return new Response('OK', { status: 200 });
+        }
+        const { data, error } = await supabase.rpc('confirm_telegram_link_code', {
+          p_code: code, p_chat_id: chatId, p_telegram_user_id: update.message.from.id
+        });
+        await sendMessage(!error && data
+          ? 'Akun ClassHub berhasil ditautkan ke chat pribadi ini.'
+          : 'Kode tidak berlaku, sudah kedaluwarsa, atau akun sudah tertaut. Buat kode baru di ClassHub.');
+        return new Response('OK', { status: 200 });
+      }
+
       // 1. ROUTING: /start
       if (text.startsWith("/start")) {
         const welcomeText = 
