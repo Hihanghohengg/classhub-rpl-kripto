@@ -32,6 +32,12 @@ function applyAppearance(profile) {
 
 export default function DashboardShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarMode, setSidebarMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem('classhub_sidebar_mode');
+      return ['expanded', 'compact', 'hidden'].includes(saved) ? saved : 'expanded';
+    } catch { return 'expanded'; }
+  });
   const mobilePanelRef = useRef(null);
   const menuTriggerRef = useRef(null);
   const { profile } = useAuth();
@@ -39,6 +45,11 @@ export default function DashboardShell() {
   const active = route.page;
 
   const Page = pageMap[active] || pageMap.dashboard;
+
+  const updateSidebar = (mode) => {
+    setSidebarMode(mode);
+    try { localStorage.setItem('classhub_sidebar_mode', mode); } catch { /* storage can be unavailable */ }
+  };
 
   useEffect(() => {
     if (!mobileOpen) return undefined;
@@ -89,7 +100,7 @@ export default function DashboardShell() {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
-      <Sidebar active={active} setActive={navigateTo} />
+      {sidebarMode !== 'hidden' && <Sidebar active={active} setActive={navigateTo} compact={sidebarMode === 'compact'} onCompact={() => updateSidebar(sidebarMode === 'compact' ? 'expanded' : 'compact')} onHide={() => updateSidebar('hidden')} />}
 
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
@@ -110,6 +121,7 @@ export default function DashboardShell() {
             <Sidebar
               mobile
               active={active}
+              onClose={() => setMobileOpen(false)}
               setActive={(key) => {
                 navigateTo(key);
                 setMobileOpen(false);
@@ -120,7 +132,7 @@ export default function DashboardShell() {
       )}
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header setMobileOpen={setMobileOpen} mobileOpen={mobileOpen} navigateTo={navigateTo} active={active} />
+        <Header setMobileOpen={setMobileOpen} mobileOpen={mobileOpen} navigateTo={navigateTo} active={active} sidebarHidden={sidebarMode === 'hidden'} onShowSidebar={() => updateSidebar('expanded')} />
 
         <div className="min-h-0 flex-1 overflow-hidden">
           <Suspense fallback={<div role="status" className="p-6 text-sm text-slate-500 dark:text-slate-400">Memuat halaman...</div>}>
