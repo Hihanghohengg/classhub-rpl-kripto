@@ -19,6 +19,8 @@ export default function SettingsPage() {
   const [notifLoading, setNotifLoading] = useState(false);
   const [notifActive, setNotifActive] = useState(false);
   const [notifMsg, setNotifMsg] = useState('');
+  const [notifFormOpen, setNotifFormOpen] = useState(false);
+  const [notifPassword, setNotifPassword] = useState('');
 
   useEffect(() => {
     if (!profile) return;
@@ -36,26 +38,11 @@ export default function SettingsPage() {
   }, [theme, font, profile?.id]);
 
   useEffect(() => {
-    checkNotificationStatus();
+    setNotifActive(false);
+    setNotifFormOpen(false);
+    setNotifPassword('');
+    setNotifMsg('');
   }, [profile?.id]);
-
-  const checkNotificationStatus = async () => {
-    if (!profile?.id) return;
-
-    const { data, error } = await supabase
-      .from('notification_tokens')
-      .select('id')
-      .eq('user_id', profile.id)
-      .eq('is_active', true)
-      .limit(1);
-
-    if (error) {
-      console.error(error.message);
-      return;
-    }
-
-    setNotifActive((data || []).length > 0);
-  };
 
   const save = async () => {
     if (!profile?.id) {
@@ -94,7 +81,8 @@ export default function SettingsPage() {
     }
   };
 
-  const enableNotification = async () => {
+  const enableNotification = async (event) => {
+    event.preventDefault();
     if (!profile?.id) {
       setNotifMsg('User belum valid. Silakan login ulang.');
       return;
@@ -106,31 +94,28 @@ export default function SettingsPage() {
     try {
       const token = await requestNotificationToken();
 
-      const { error } = await supabase
-        .from('notification_tokens')
-        .upsert(
-          {
-            user_id: profile.id,
-            token,
-            platform: 'web',
-            user_agent: navigator.userAgent,
-            is_active: true,
-            updated_at: new Date().toISOString()
-          },
-          {
-            onConflict: 'user_id,token'
-          }
-        );
-
+      const { error } = await supabase.functions.invoke('register-notification', {
+        body: {
+          npm: profile.npm,
+          password: notifPassword,
+          token,
+          userAgent: navigator.userAgent
+        }
+      });
       if (error) {
-        throw new Error(error.message);
+        const detail = error.context instanceof Response
+          ? await error.context.clone().json().catch(() => null)
+          : null;
+        throw new Error(detail?.error || 'Pendaftaran perangkat gagal.');
       }
 
       setNotifActive(true);
+      setNotifFormOpen(false);
       setNotifMsg('Notifikasi berhasil diaktifkan di perangkat ini.');
     } catch (error) {
       setNotifMsg(error.message || 'Gagal mengaktifkan notifikasi.');
     } finally {
+      setNotifPassword('');
       setNotifLoading(false);
     }
   };
@@ -210,23 +195,33 @@ export default function SettingsPage() {
                 <div className="mt-4">
                   <button
                     type="button"
-                    onClick={enableNotification}
+                    onClick={() => {
+                      setNotifFormOpen((open) => !open);
+                      setNotifMsg('');
+                    }}
                     disabled={notifLoading}
                     className="btn-primary"
                   >
-                    {notifLoading ? (
-                      <>
-                        <Loader2 size={16} className="animate-spin" />
-                        Mengaktifkan...
-                      </>
-                    ) : (
-                      <>
-                        <Bell size={16} />
-                        {notifActive ? 'Aktifkan Ulang Notifikasi' : 'Aktifkan Notifikasi'}
-                      </>
-                    )}
+                    <Bell size={16} />
+                    {notifFormOpen ? 'Batal' : notifActive ? 'Daftarkan Ulang Perangkat' : 'Aktifkan Notifikasi'}
                   </button>
                 </div>
+
+                {notifFormOpen && (
+                  <form onSubmit={enableNotification} className="mt-4 space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                    <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
+                      Konfirmasi password akun untuk mendaftarkan perangkat ini. Password tidak disimpan di browser.
+                    </p>
+                    <label className="block">
+                      <span className="label">Password saat ini</span>
+                      <input type="password" className="input mt-1" autoComplete="current-password"
+                        value={notifPassword} onChange={(event) => setNotifPassword(event.target.value)} required />
+                    </label>
+                    <button type="submit" className="btn-primary" disabled={notifLoading}>
+                      {notifLoading ? <><Loader2 size={16} className="animate-spin" /> Mengaktifkan...</> : 'Konfirmasi dan aktifkan'}
+                    </button>
+                  </form>
+                )}
 
                 {notifMsg && (
                   <p

@@ -9,3 +9,9 @@ entrypoint = "./functions/telegram-webhook/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/telegram-webhook/*.html" ]
+
+# This endpoint validates the account password on every registration request.
+# Legacy ClassHub sessions do not carry Supabase Auth JWTs.
+[functions.register-notification]
+enabled = true
+verify_jwt = false
