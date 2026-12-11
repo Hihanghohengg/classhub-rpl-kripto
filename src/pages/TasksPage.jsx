@@ -1,3 +1,4 @@
+import { notify, confirmAction } from '../lib/feedback.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -18,16 +19,18 @@ import Modal from '../components/Modal.jsx';
 import { formatDateOnlyID } from '../utils/date.js';
 import { sendTelegramNotification } from '../lib/telegram.js';
 import { safeExternalUrl } from '../utils/safeUrl.js';
+import RetryNotice from '../components/RetryNotice.jsx';
+import LoadingState from '../components/LoadingState.jsx';
 
 const statusLabels = {
   not_started: 'Belum Mulai',
-  on_progress: 'On Progress',
+  on_progress: 'Sedang Dikerjakan',
   done: 'Selesai'
 };
 
 const statusOptions = [
   ['not_started', 'Belum Mulai'],
-  ['on_progress', 'On Progress'],
+  ['on_progress', 'Sedang Dikerjakan'],
   ['done', 'Selesai']
 ];
 
@@ -61,7 +64,7 @@ function getProgressSummary(progressRows = []) {
   };
 }
 
-export default function TasksPage() {
+export default function TasksPage({ route, navigateTo }) {
   const { profile } = useAuth();
 
   const [view, setView] = useState('table');
@@ -74,6 +77,8 @@ export default function TasksPage() {
   const [selected, setSelected] = useState(null);
   const [keyword, setKeyword] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
+  const [dataReady, setDataReady] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const load = async () => {
     const [taskRes, courseRes, memberRes, progressRes] = await Promise.all([
@@ -97,10 +102,7 @@ export default function TasksPage() {
         .select('*')
     ]);
 
-    if (taskRes.error) alert(taskRes.error.message);
-    if (courseRes.error) alert(courseRes.error.message);
-    if (memberRes.error) alert(memberRes.error.message);
-    if (progressRes.error) alert(progressRes.error.message);
+    setLoadError([taskRes, courseRes, memberRes, progressRes].some((result) => result.error));
 
     const taskData = taskRes.data || [];
     const memberData = memberRes.data || [];
@@ -110,6 +112,7 @@ export default function TasksPage() {
     setCourses(courseRes.data || []);
     setMembers(memberData);
     setProgress(progressData);
+    setDataReady(true);
 
     await ensureProgressRows(taskData, memberData, progressData);
   };
@@ -156,6 +159,17 @@ export default function TasksPage() {
     load();
   }, []);
 
+  useEffect(() => {
+    if (!route?.detailId) {
+      setSelected(null);
+      return;
+    }
+    setSelected(tasks.find((task) => String(task.id) === route.detailId) || null);
+  }, [route?.detailId, tasks]);
+
+  const openTask = (task) => navigateTo('tasks', task.id);
+  const closeTask = () => navigateTo('tasks');
+
   const progressByTask = useMemo(() => {
     const map = {};
 
@@ -189,7 +203,7 @@ export default function TasksPage() {
 
     if (findError) {
       setUpdatingId(null);
-      alert(findError.message);
+      notify(findError.message);
       return;
     }
 
@@ -220,7 +234,7 @@ export default function TasksPage() {
     setUpdatingId(null);
 
     if (error) {
-      alert(error.message);
+      notify(error.message);
       return;
     }
 
@@ -248,17 +262,18 @@ export default function TasksPage() {
         }
       ];
     });
+    notify('Status tugas diperbarui.', 'success');
   };
 
   const deleteTask = async (task) => {
     if (!task?.id) return;
 
     if (task.created_by !== profile?.id) {
-      alert('Tugas hanya bisa dihapus oleh pembuat tugas.');
+      notify('Tugas hanya bisa dihapus oleh pembuat tugas.');
       return;
     }
 
-    const ok = window.confirm(`Hapus tugas "${task.title}"?`);
+    const ok = await confirmAction(`Hapus tugas "${task.title}"?`);
 
     if (!ok) return;
 
@@ -269,12 +284,13 @@ export default function TasksPage() {
       .eq('created_by', profile.id);
 
     if (error) {
-      alert(error.message);
+      notify(error.message);
       return;
     }
 
-    setSelected(null);
+    closeTask();
     await load();
+    notify('Tugas dihapus.', 'success');
   };
 
   const filteredTasks = useMemo(() => {
@@ -302,8 +318,10 @@ export default function TasksPage() {
     };
   }, [tasks, progress, profile]);
 
+  if (!dataReady) return <LoadingState label="Memuat tugas kelas..." />;
+
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-slate-50 p-4 dark:bg-slate-950">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-slate-50 p-4 md:overflow-hidden dark:bg-slate-950">
       <div className="mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -324,12 +342,20 @@ export default function TasksPage() {
         </button>
       </div>
 
+      {loadError && <div className="mb-4"><RetryNotice onRetry={load} /></div>}
+
+      {!loadError && route?.detailId && !tasks.some((task) => String(task.id) === route.detailId) && (
+        <p role="status" className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          Tugas pada tautan ini tidak ditemukan atau tidak bisa diakses.
+        </p>
+      )}
+
       <div className="mb-4 grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard icon={ListTodo} label="Total Tugas" value={stats.total} tone="blue" />
         <StatCard icon={Clock3} label="Belum Mulai" value={stats.notStarted} tone="amber" />
-        <StatCard icon={CalendarDays} label="On Progress" value={stats.onProgress} tone="sky" />
+        <StatCard icon={CalendarDays} label="Sedang Dikerjakan" value={stats.onProgress} tone="sky" />
         <StatCard icon={CheckCircle2} label="Selesai" value={stats.done} tone="green" />
-        <StatCard icon={AlertTriangle} label="Lewat Deadline" value={stats.overdue} tone="red" />
+        <StatCard icon={AlertTriangle} label="Lewat Tenggat" value={stats.overdue} tone="red" />
       </div>
 
       <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
@@ -362,11 +388,11 @@ export default function TasksPage() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-hidden">
+      <div className="min-h-[320px] flex-1 md:min-h-0">
         {view === 'table' && (
           <TableView
             tasks={filteredTasks}
-            onSelect={setSelected}
+            onSelect={openTask}
             getMyStatus={getMyStatus}
             progressByTask={progressByTask}
             onUpdateStatus={updateMyStatus}
@@ -377,7 +403,7 @@ export default function TasksPage() {
         {view === 'status' && (
           <StatusView
             tasks={filteredTasks}
-            onSelect={setSelected}
+            onSelect={openTask}
             getMyStatus={getMyStatus}
             onUpdateStatus={updateMyStatus}
             updatingId={updatingId}
@@ -387,7 +413,7 @@ export default function TasksPage() {
         {view === 'deadline' && (
           <DeadlineView
             tasks={filteredTasks}
-            onSelect={setSelected}
+            onSelect={openTask}
             getMyStatus={getMyStatus}
             onUpdateStatus={updateMyStatus}
             updatingId={updatingId}
@@ -428,7 +454,7 @@ export default function TasksPage() {
 
       <Modal
         open={!!selected}
-        onClose={() => setSelected(null)}
+        onClose={closeTask}
         title="Detail Tugas"
         maxWidth="max-w-3xl"
       >
@@ -443,7 +469,7 @@ export default function TasksPage() {
             isOwner={selected.created_by === profile?.id}
             onEdit={() => {
               setEditing(selected);
-              setSelected(null);
+              closeTask();
             }}
             onDelete={() => deleteTask(selected)}
           />
@@ -508,14 +534,28 @@ function TableView({
   updatingId
 }) {
   return (
-    <div className="h-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <div className="h-full overflow-auto">
+    <div className="rounded-2xl border border-slate-200 bg-white shadow-sm md:h-full md:overflow-hidden dark:border-slate-800 dark:bg-slate-900">
+      <div className="space-y-3 p-3 md:hidden">
+        {tasks.length === 0 ? (
+          <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-600 dark:bg-slate-950 dark:text-slate-300">Belum ada tugas. Tambahkan tugas pertama untuk kelas.</p>
+        ) : tasks.map((task) => (
+          <TaskCard
+            key={task.id}
+            task={task}
+            myStatus={getMyStatus(task.id)}
+            onSelect={onSelect}
+            onUpdateStatus={onUpdateStatus}
+            updatingId={updatingId}
+          />
+        ))}
+      </div>
+      <div className="hidden h-full overflow-auto md:block">
         <table className="min-w-full border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">
             <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400">
               <th className="min-w-[340px] px-5 py-4">Tugas</th>
               <th className="min-w-[240px] px-5 py-4">Mata Kuliah</th>
-              <th className="min-w-[140px] px-5 py-4">Deadline</th>
+              <th className="min-w-[140px] px-5 py-4">Tenggat</th>
               <th className="min-w-[190px] px-5 py-4">Status Saya</th>
               <th className="min-w-[180px] px-5 py-4">Progress Kelas</th>
               <th className="min-w-[120px] px-5 py-4">Tipe</th>
@@ -536,21 +576,12 @@ function TableView({
                 const summary = getProgressSummary(progressByTask[task.id] || []);
 
                 return (
-                  <tr
-                    key={task.id}
-                    onClick={() => onSelect(task)}
-                    className="cursor-pointer border-b border-slate-100 text-slate-700 transition hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
+                  <tr key={task.id} className="border-b border-slate-100 text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800">
                     <td className="px-5 py-4">
-                      <p className="line-clamp-1 font-semibold text-slate-900 dark:text-white">
-                        {task.title || '-'}
-                      </p>
-
-                      {task.description && (
-                        <p className="mt-1 line-clamp-1 text-xs text-slate-500 dark:text-slate-400">
-                          {task.description}
-                        </p>
-                      )}
+                      <button type="button" onClick={() => onSelect(task)} className="w-full rounded-lg text-left hover:text-blue-700 dark:hover:text-blue-300">
+                        <span className="block line-clamp-1 font-semibold text-slate-900 dark:text-white">{task.title || '-'}</span>
+                        {task.description && <span className="mt-1 block line-clamp-1 text-xs text-slate-500 dark:text-slate-400">{task.description}</span>}
+                      </button>
                     </td>
 
                     <td className="px-5 py-4">{task.courses?.name || '-'}</td>
@@ -567,9 +598,10 @@ function TableView({
                       </span>
                     </td>
 
-                    <td className="px-5 py-4" onClick={(event) => event.stopPropagation()}>
+                    <td className="px-5 py-4">
                       <StatusSelect
                         value={myStatus}
+                        label={`Status ${task.title}`}
                         disabled={updatingId === task.id}
                         onChange={(value) => onUpdateStatus(task.id, value)}
                       />
@@ -601,19 +633,19 @@ function TableView({
 function StatusView({ tasks, onSelect, getMyStatus, onUpdateStatus, updatingId }) {
   const groups = [
     ['not_started', 'Belum Mulai'],
-    ['on_progress', 'On Progress'],
+    ['on_progress', 'Sedang Dikerjakan'],
     ['done', 'Selesai']
   ];
 
   return (
-    <div className="grid h-full min-h-0 gap-4 overflow-hidden md:grid-cols-3">
+    <div className="grid gap-4 md:h-full md:min-h-0 md:grid-cols-3 md:overflow-hidden">
       {groups.map(([status, label]) => {
         const rows = tasks.filter((task) => getMyStatus(task.id) === status);
 
         return (
           <div
             key={status}
-            className="flex min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+            className="flex min-h-[160px] flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:min-h-0 md:overflow-hidden dark:border-slate-800 dark:bg-slate-900"
           >
             <div className="mb-3 flex shrink-0 items-center justify-between">
               <h3 className="font-semibold text-slate-900 dark:text-white">
@@ -681,25 +713,15 @@ function DeadlineView({ tasks, onSelect, getMyStatus, onUpdateStatus, updatingId
 
 function TaskCard({ task, myStatus, onSelect, onUpdateStatus, updatingId }) {
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(task)}
-      className="w-full rounded-2xl border border-slate-100 bg-slate-50 p-4 text-left transition hover:border-blue-300 hover:bg-sky-50 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-blue-500 dark:hover:bg-slate-800"
-    >
-      <p className="line-clamp-2 font-semibold text-slate-900 dark:text-white">
-        {task.title || '-'}
-      </p>
-
-      <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
-        {task.courses?.name || '-'}
-      </p>
-
-      <div
-        className="mt-3 flex flex-wrap items-center gap-2"
-        onClick={(event) => event.stopPropagation()}
-      >
+    <article className="rounded-xl border border-slate-200 bg-white p-4 transition hover:border-blue-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-blue-500">
+      <button type="button" onClick={() => onSelect(task)} className="w-full text-left">
+        <span className="block line-clamp-2 font-semibold text-slate-900 dark:text-white">{task.title || '-'}</span>
+        <span className="mt-1 block truncate text-sm text-slate-500 dark:text-slate-400">{task.courses?.name || '-'}</span>
+      </button>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <StatusSelect
           value={myStatus}
+          label={`Status ${task.title}`}
           disabled={updatingId === task.id}
           onChange={(value) => onUpdateStatus(task.id, value)}
         />
@@ -718,7 +740,7 @@ function TaskCard({ task, myStatus, onSelect, onUpdateStatus, updatingId }) {
           {getTaskTypeLabel(task.assignment_type)}
         </span>
       </div>
-    </button>
+    </article>
   );
 }
 
@@ -813,7 +835,7 @@ function TaskDetail({
 
         <div className="mt-2 grid gap-3 md:grid-cols-3">
           <MemberStatusBox title="Selesai" members={groupedMembers.done} tone="green" />
-          <MemberStatusBox title="On Progress" members={groupedMembers.on_progress} tone="blue" />
+          <MemberStatusBox title="Sedang Dikerjakan" members={groupedMembers.on_progress} tone="blue" />
           <MemberStatusBox title="Belum Mulai" members={groupedMembers.not_started} tone="amber" />
         </div>
       </div>
@@ -891,14 +913,15 @@ function InfoItem({ label, value }) {
   );
 }
 
-function StatusSelect({ value, onChange, disabled }) {
+function StatusSelect({ value, onChange, disabled, label = 'Status tugas saya' }) {
   return (
     <select
       value={value || 'not_started'}
       disabled={disabled}
+      aria-label={label}
       onClick={(event) => event.stopPropagation()}
       onChange={(event) => onChange(event.target.value)}
-      className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-wait disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-wait disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
     >
       {statusOptions.map(([optionValue, optionLabel]) => (
         <option key={optionValue} value={optionValue}>
@@ -922,9 +945,16 @@ function TaskForm({ courses, profile, members, initialData, onDone }) {
   });
 
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const submit = async (e) => {
     e.preventDefault();
+    setFormError('');
+
+    if (f.link_url.trim() && !safeExternalUrl(f.link_url)) {
+      setFormError('Link harus diawali https:// atau http:// dan berupa alamat web yang valid.');
+      return;
+    }
 
     setLoading(true);
 
@@ -947,10 +977,11 @@ function TaskForm({ courses, profile, members, initialData, onDone }) {
       setLoading(false);
 
       if (error) {
-        alert(error.message);
+        setFormError(`Perubahan belum tersimpan: ${error.message}`);
         return;
       }
 
+      notify('Perubahan tugas disimpan.', 'success');
       onDone();
       return;
     }
@@ -967,7 +998,7 @@ function TaskForm({ courses, profile, members, initialData, onDone }) {
 
     if (error) {
       setLoading(false);
-      alert(error.message);
+      setFormError(`Tugas belum tersimpan: ${error.message}`);
       return;
     }
 
@@ -984,7 +1015,8 @@ function TaskForm({ courses, profile, members, initialData, onDone }) {
 
       if (progressError) {
         setLoading(false);
-        alert(progressError.message);
+        notify('Tugas tersimpan, tetapi status anggota belum lengkap. Muat ulang daftar tugas untuk mencoba lagi.');
+        onDone();
         return;
       }
     }
@@ -1012,6 +1044,7 @@ function TaskForm({ courses, profile, members, initialData, onDone }) {
     });
 
     setLoading(false);
+    notify('Tugas baru disimpan.', 'success');
     onDone();
   };
 
@@ -1040,6 +1073,7 @@ function TaskForm({ courses, profile, members, initialData, onDone }) {
         <div className="mt-2 flex gap-2">
           <button
             type="button"
+            aria-pressed={f.assignment_type === 'individual'}
             onClick={() => setF({ ...f, assignment_type: 'individual' })}
             className={f.assignment_type === 'individual' ? 'btn-primary' : 'btn-secondary'}
           >
@@ -1048,6 +1082,7 @@ function TaskForm({ courses, profile, members, initialData, onDone }) {
 
           <button
             type="button"
+            aria-pressed={f.assignment_type === 'group'}
             onClick={() => setF({ ...f, assignment_type: 'group' })}
             className={f.assignment_type === 'group' ? 'btn-primary' : 'btn-secondary'}
           >
@@ -1057,7 +1092,7 @@ function TaskForm({ courses, profile, members, initialData, onDone }) {
       </div>
 
       <label className="block">
-        <span className="label">Deadline</span>
+        <span className="label">Tenggat</span>
         <input
           required
           type="date"
@@ -1079,11 +1114,15 @@ function TaskForm({ courses, profile, members, initialData, onDone }) {
       <label className="block">
         <span className="label">Link Pengumpulan / Link Pendukung</span>
         <input
+          type="url"
+          inputMode="url"
           className="input mt-1"
           value={f.link_url}
           onChange={(e) => setF({ ...f, link_url: e.target.value })}
         />
       </label>
+
+      {formError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{formError}</p>}
 
       <button disabled={loading} className="btn-primary w-full">
         {loading ? 'Menyimpan...' : isEdit ? 'Simpan Perubahan' : 'Simpan'}

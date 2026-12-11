@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { notify, confirmAction } from '../lib/feedback.js';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CalendarDays,
@@ -13,6 +14,7 @@ import { supabase } from '../lib/supabase.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import { safeExternalUrl } from '../utils/safeUrl.js';
+import RetryNotice from '../components/RetryNotice.jsx';
 
 const dayOptions = [
   ['monday', 'Senin'],
@@ -61,6 +63,7 @@ export default function CoursesPage() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [keyword, setKeyword] = useState('');
+  const [loadError, setLoadError] = useState(false);
 
   const load = async () => {
     const [courseRes, slotRes, scheduleRes] = await Promise.all([
@@ -85,9 +88,7 @@ export default function CoursesPage() {
         .eq('is_active', true)
     ]);
 
-    if (courseRes.error) alert(courseRes.error.message);
-    if (slotRes.error) alert(slotRes.error.message);
-    if (scheduleRes.error) alert(scheduleRes.error.message);
+    setLoadError([courseRes, slotRes, scheduleRes].some((result) => result.error));
 
     setCourses(courseRes.data || []);
     setSlots(slotRes.data || []);
@@ -143,7 +144,7 @@ export default function CoursesPage() {
   };
 
   const removeCourse = async (course) => {
-    const ok = window.confirm(`Hapus mata kuliah "${course.name}"?`);
+    const ok = await confirmAction(`Hapus mata kuliah "${course.name}"?`);
 
     if (!ok) return;
 
@@ -153,12 +154,13 @@ export default function CoursesPage() {
       .eq('id', course.id);
 
     if (error) {
-      alert(error.message);
+      notify(error.message);
       return;
     }
 
     setSelected(null);
     await load();
+    notify('Mata kuliah dihapus.', 'success');
   };
 
   return (
@@ -183,6 +185,8 @@ export default function CoursesPage() {
           Tambah Mata Kuliah
         </button>
       </div>
+
+      {loadError && <div className="mb-4"><RetryNotice onRetry={load} /></div>}
 
       <div className="mb-4 shrink-0">
         <input
@@ -488,12 +492,25 @@ function CourseForm({ slots, profile, initialData, onDone }) {
   });
 
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState('');
+  const createdIdRef = useRef(null);
 
   const submit = async (event) => {
     event.preventDefault();
+    setFormError('');
+    if (f.material_url.trim() && !safeExternalUrl(f.material_url)) {
+      setFormError('Link materi harus berupa alamat web http:// atau https:// yang valid.');
+      return;
+    }
+    const start = slots.find((slot) => String(slot.id) === String(f.start_slot_id));
+    const end = slots.find((slot) => String(slot.id) === String(f.end_slot_id));
+    if (start && end && start.start_time >= end.end_time) {
+      setFormError('Jam selesai harus setelah jam mulai.');
+      return;
+    }
     setLoading(true);
 
-    let courseId = initialData?.id;
+    let courseId = initialData?.id || createdIdRef.current;
 
     const coursePayload = {
       name: f.name.trim(),
@@ -511,7 +528,7 @@ function CourseForm({ slots, profile, initialData, onDone }) {
 
       if (error) {
         setLoading(false);
-        alert(error.message);
+        setFormError(`Mata kuliah belum tersimpan: ${error.message}`);
         return;
       }
     } else {
@@ -523,11 +540,12 @@ function CourseForm({ slots, profile, initialData, onDone }) {
 
       if (error) {
         setLoading(false);
-        alert(error.message);
+        setFormError(`Mata kuliah belum tersimpan: ${error.message}`);
         return;
       }
 
       courseId = data.id;
+      createdIdRef.current = data.id;
     }
 
     const schedulePayload = {
@@ -547,7 +565,7 @@ function CourseForm({ slots, profile, initialData, onDone }) {
 
       if (error) {
         setLoading(false);
-        alert(error.message);
+        setFormError(`Mata kuliah tersimpan, tetapi jadwalnya belum: ${error.message}. Coba simpan lagi.`);
         return;
       }
     } else {
@@ -557,12 +575,13 @@ function CourseForm({ slots, profile, initialData, onDone }) {
 
       if (error) {
         setLoading(false);
-        alert(error.message);
+        setFormError(`Mata kuliah tersimpan, tetapi jadwalnya belum: ${error.message}. Coba simpan lagi.`);
         return;
       }
     }
 
     setLoading(false);
+    notify('Mata kuliah dan jadwal disimpan.', 'success');
     onDone();
   };
 
@@ -634,6 +653,8 @@ function CourseForm({ slots, profile, initialData, onDone }) {
       <label className="block">
         <span className="label">Link Folder Materi</span>
         <input
+          type="url"
+          inputMode="url"
           className="input mt-1"
           placeholder="https://drive.google.com/drive/folders/..."
           value={f.material_url}
@@ -650,6 +671,8 @@ function CourseForm({ slots, profile, initialData, onDone }) {
           onChange={(event) => setF({ ...f, material_note: event.target.value })}
         />
       </label>
+
+      {formError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{formError}</p>}
 
       <button disabled={loading} className="btn-primary w-full">
         {loading ? 'Menyimpan...' : 'Simpan'}

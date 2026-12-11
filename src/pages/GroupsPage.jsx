@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Clipboard, RefreshCw, Shuffle, Users } from 'lucide-react';
 import { supabase } from '../lib/supabase.js';
+import RetryNotice from '../components/RetryNotice.jsx';
 
 function shuffleArray(array) {
   const result = [...array];
@@ -43,6 +44,7 @@ function formatMemberName(member) {
 
 export default function GroupsPage() {
   const [members, setMembers] = useState([]);
+  const [loadError, setLoadError] = useState(false);
   const [mode, setMode] = useState('by_group_count');
   const [groupCount, setGroupCount] = useState('');
   const [memberPerGroup, setMemberPerGroup] = useState('');
@@ -56,10 +58,11 @@ export default function GroupsPage() {
       .order('npm', { ascending: true });
 
     if (error) {
-      alert(error.message);
+      setLoadError(true);
       return;
     }
 
+    setLoadError(false);
     setMembers(data || []);
   };
 
@@ -153,7 +156,7 @@ export default function GroupsPage() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-slate-50 p-4 dark:bg-slate-950">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-slate-50 p-4 lg:overflow-hidden dark:bg-slate-950">
       <div className="mb-4 shrink-0">
         <h2 className="text-xl font-bold text-slate-900 dark:text-white">
           Kelompok
@@ -164,8 +167,10 @@ export default function GroupsPage() {
         </p>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-4 overflow-hidden lg:grid-cols-[420px_minmax(0,1fr)]">
-        <div className="min-h-0 overflow-y-auto rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      {loadError && <div className="mb-4"><RetryNotice onRetry={loadMembers} /></div>}
+
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[420px_minmax(0,1fr)] lg:overflow-hidden">
+        <div className="min-h-[280px] rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:min-h-0 lg:overflow-y-auto dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-4 rounded-2xl bg-blue-50 p-4 text-sm text-blue-800 dark:bg-blue-950 dark:text-blue-200">
             <div className="flex items-start gap-3">
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-blue-700 dark:bg-blue-900 dark:text-blue-100">
@@ -269,7 +274,7 @@ export default function GroupsPage() {
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex min-h-[280px] flex-col rounded-2xl border border-slate-200 bg-white shadow-sm lg:min-h-0 lg:overflow-hidden dark:border-slate-800 dark:bg-slate-900">
           <div className="shrink-0 border-b border-slate-200 p-4 dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -294,7 +299,7 @@ export default function GroupsPage() {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-10">
+          <div className="min-h-0 flex-1 p-4 pb-10 lg:overflow-y-auto">
             {groups.length === 0 ? (
               <div className="flex min-h-[420px] flex-col items-center justify-center text-center">
                 <div className="grid h-14 w-14 place-items-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200">
