@@ -3,12 +3,13 @@ import { Bell, CheckCircle2, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase.js';
 import { requestNotificationToken } from '../lib/firebase.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { readAppearance, saveAppearance } from '../utils/appearance.js';
 
 export default function SettingsPage() {
   const { profile, refreshProfile } = useAuth();
 
-  const [theme, setTheme] = useState('light');
-  const [font, setFont] = useState('normal');
+  const [theme, setTheme] = useState(() => readAppearance({ theme: profile?.theme_preference, font: profile?.font_size_preference }, profile?.id).theme);
+  const [font, setFont] = useState(() => readAppearance({ theme: profile?.theme_preference, font: profile?.font_size_preference }, profile?.id).font);
   const [fullName, setFullName] = useState('');
   const [nickname, setNickname] = useState('');
   const [birth, setBirth] = useState('');
@@ -22,19 +23,17 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!profile) return;
 
-    setTheme(profile.theme_preference || 'light');
-    setFont(profile.font_size_preference || 'normal');
+    const appearance = readAppearance({ theme: profile.theme_preference, font: profile.font_size_preference }, profile.id);
+    setTheme(appearance.theme);
+    setFont(appearance.font);
     setFullName(profile.full_name || '');
     setNickname(profile.nickname || '');
     setBirth(profile.birth_date || '');
   }, [profile]);
 
   useEffect(() => {
-    document.documentElement.dataset.fontSize = font;
-    return () => {
-      document.documentElement.dataset.fontSize = profile?.font_size_preference || 'normal';
-    };
-  }, [font, profile?.font_size_preference]);
+    saveAppearance({ theme, font }, profile?.id);
+  }, [theme, font, profile?.id]);
 
   useEffect(() => {
     checkNotificationStatus();
@@ -89,7 +88,7 @@ export default function SettingsPage() {
       await refreshProfile();
       setMsg('Pengaturan berhasil disimpan.');
     } catch (error) {
-      setMsg(`Gagal menyimpan pengaturan: ${error.message || 'Coba lagi.'}`);
+      setMsg(`Tampilan tersimpan di perangkat ini. Data profil belum tersimpan di server: ${error.message || 'Coba lagi.'}`);
     } finally {
       setSaving(false);
     }
@@ -181,7 +180,7 @@ export default function SettingsPage() {
                 <option value="normal">Normal</option>
                 <option value="large">Besar</option>
               </select>
-              <span className="mt-2 block text-sm text-slate-500 dark:text-slate-400">Pratinjau langsung. Tekan Simpan Perubahan agar berlaku saat dibuka lagi.</span>
+              <span className="mt-2 block text-sm text-slate-500 dark:text-slate-400">Pilihan tampilan langsung berlaku dan tersimpan di perangkat ini.</span>
             </label>
           </div>
 
