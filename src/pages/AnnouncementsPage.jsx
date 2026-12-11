@@ -366,20 +366,21 @@ export default function AnnouncementsPage({ route, navigateTo }) {
               placeholder="Tulis pengumuman... Ketik @ untuk menandai anggota."
               className="min-h-[90px] flex-1 resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:ring-blue-950"
               onKeyDown={(e) => {
+                if (e.isComposing || e.nativeEvent.isComposing || e.keyCode === 229) return;
                 if (suggestions.length && e.key === 'ArrowDown') {
                   e.preventDefault();
                   setActiveOption((index) => (index + 1) % suggestions.length);
                 } else if (suggestions.length && e.key === 'ArrowUp') {
                   e.preventDefault();
                   setActiveOption((index) => (index - 1 + suggestions.length) % suggestions.length);
-                } else if (suggestions.length && e.key === 'Enter' && !e.ctrlKey) {
-                  e.preventDefault();
-                  chooseMention(suggestions[activeOption]);
                 } else if (e.key === 'Escape') {
                   setActiveMention(null);
                 }
-                if (e.key === 'Enter' && e.ctrlKey) {
-                  e.preventDefault();
+                if (e.key !== 'Enter' || e.shiftKey) return;
+                e.preventDefault();
+                if (suggestions.length && !e.ctrlKey && !e.metaKey) {
+                  chooseMention(suggestions[activeOption]);
+                } else if (!loading && content.trim()) {
                   e.currentTarget.form.requestSubmit();
                 }
               }}
@@ -404,6 +405,7 @@ export default function AnnouncementsPage({ route, navigateTo }) {
               Kirim
             </button>
           </div>
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Enter untuk kirim · Shift + Enter untuk baris baru</p>
         </form>
       </div>
     </div>
