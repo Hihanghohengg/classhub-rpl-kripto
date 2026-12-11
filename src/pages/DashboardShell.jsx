@@ -87,7 +87,7 @@ export default function DashboardShell() {
   }, [profile]);
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
+    <div className="app-shell flex h-dvh overflow-hidden">
       <Sidebar active={active} setActive={navigateTo} compact={sidebarMode === 'compact'} onCompact={() => updateSidebar(sidebarMode === 'compact' ? 'expanded' : 'compact')} />
 
       {mobileOpen && (
@@ -104,7 +104,7 @@ export default function DashboardShell() {
             role="dialog"
             aria-modal="true"
             aria-label="Menu navigasi"
-            className="relative h-full w-72 max-w-[85vw] bg-white shadow-xl dark:bg-slate-900"
+            className="app-sidebar relative h-full w-72 max-w-[85vw] shadow-xl"
           >
             <Sidebar
               mobile

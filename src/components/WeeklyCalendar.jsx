@@ -18,8 +18,8 @@ export default function WeeklyCalendar({ days, itemsByDay, onSelect }) {
   }, [days?.[0]?.iso]);
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white shadow-sm md:grid md:h-full md:min-h-0 md:grid-cols-5 md:overflow-hidden dark:border-slate-800 dark:bg-slate-900">
-      <div className="grid grid-cols-5 gap-1 border-b border-slate-200 p-2 md:hidden dark:border-slate-800" role="group" aria-label="Pilih hari">
+    <div className="calendar-grid xl:grid xl:h-full xl:min-h-0 xl:grid-cols-5 xl:overflow-hidden">
+      <div className="grid grid-cols-5 gap-1 border-b border-slate-200 p-2 xl:hidden dark:border-slate-800" role="group" aria-label="Pilih hari">
         {DAYS.map((day, index) => (
           <button
             key={day.key}
@@ -40,9 +40,9 @@ export default function WeeklyCalendar({ days, itemsByDay, onSelect }) {
         return (
           <section
             key={day.key}
-            className={`${selectedKey === day.key ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-col dark:border-slate-800 md:flex md:border-b-0 md:border-r md:last:border-r-0`}
+            className={`${selectedKey === day.key ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-col dark:border-slate-800 xl:flex xl:border-b-0 xl:border-r xl:last:border-r-0`}
           >
-            <div className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950">
+            <div className="calendar-day-heading shrink-0 border-b px-4 py-3">
               <p className="text-sm font-bold text-slate-900 dark:text-white">
                 {day.label}
               </p>
@@ -51,7 +51,7 @@ export default function WeeklyCalendar({ days, itemsByDay, onSelect }) {
               </p>
             </div>
 
-            <div className="min-h-0 flex-1 space-y-2 p-3 md:overflow-y-auto">
+            <div className="min-h-0 flex-1 space-y-2 p-3 xl:overflow-y-auto">
               {items.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
                   Tidak ada jadwal
@@ -75,7 +75,7 @@ export default function WeeklyCalendar({ days, itemsByDay, onSelect }) {
                       className={`w-full rounded-xl border p-3 text-left transition ${
                         isAssignment
                           ? 'border-pink-200 bg-pink-50 hover:border-pink-300 hover:bg-pink-100 dark:border-pink-900 dark:bg-pink-950/40 dark:hover:bg-pink-950'
-                          : 'border-slate-200 bg-slate-50 hover:border-blue-300 hover:bg-sky-50 dark:border-slate-700 dark:bg-slate-950 dark:hover:border-blue-500 dark:hover:bg-slate-800'
+                          : 'calendar-item'
                       }`}
                     >
                       <p className={`text-xs font-bold ${

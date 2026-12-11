@@ -136,7 +136,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden p-4">
+    <div className="app-bg flex h-full min-h-0 flex-col overflow-hidden p-4 sm:p-6">
       <div className="mb-4 shrink-0">
         <h2 className="text-xl font-bold text-slate-900 dark:text-white">
           Pengaturan
