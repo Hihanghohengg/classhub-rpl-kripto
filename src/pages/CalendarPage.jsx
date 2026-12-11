@@ -12,6 +12,7 @@ import {
   toISODate
 } from '../utils/date.js';
 import { sendTelegramNotification } from '../lib/telegram.js';
+import { safeExternalUrl } from '../utils/safeUrl.js';
 
 function getShiftedWeekDays(offset = 0) {
   const base = new Date();
@@ -338,12 +339,12 @@ export default function CalendarPage() {
               </div>
             )}
 
-            {selected.link_url && (
+            {safeExternalUrl(selected.link_url) && (
               <p>
                 <b className="text-slate-900 dark:text-white">Link:</b>{' '}
                 <a
                   className="font-semibold text-blue-700 underline dark:text-blue-300"
-                  href={selected.link_url}
+                  href={safeExternalUrl(selected.link_url)}
                   target="_blank"
                   rel="noreferrer"
                 >

@@ -12,6 +12,7 @@ import {
 import { supabase } from '../lib/supabase.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
+import { safeExternalUrl } from '../utils/safeUrl.js';
 
 const dayOptions = [
   ['monday', 'Senin'],
@@ -35,8 +36,8 @@ function hasValue(value) {
 }
 
 function openUrl(url) {
-  if (!url) return;
-  window.open(url, '_blank', 'noopener,noreferrer');
+  const safeUrl = safeExternalUrl(url);
+  if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
 }
 
 function formatSchedule(schedule) {

@@ -11,6 +11,21 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
 
+function escapeHtml(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+}
+
+function safeWebUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || /[\u0000-\u001f\u007f]/.test(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', {
@@ -18,13 +33,15 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+  if (req.method !== 'POST') {
+    return new Response('Method not allowed', { status: 405, headers: corsHeaders });
+  }
+
   try {
-    // 1. Menerima payload/data dari aplikasi web ClassHub
-    const {
-      title = "Pengumuman Baru",
-      body = "",
-      url = ""
-    } = await req.json() as any;
+    const payload = await req.json();
+    const title = typeof payload?.title === 'string' ? payload.title.slice(0, 200) : 'Pengumuman Baru';
+    const body = typeof payload?.body === 'string' ? payload.body.slice(0, 3000) : '';
+    const url = safeWebUrl(payload?.url);
 
     const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN");
     const CHAT_ID = Deno.env.get("TELEGRAM_CHAT_ID");
@@ -33,10 +50,9 @@ Deno.serve(async (req: Request) => {
       throw new Error("Telegram Secret belum diset di Supabase.");
     }
 
-    // 2. Format pesan menggunakan HTML agar rapi
-    const text = `<b>${title}</b>\n\n${body}\n\n<a href="${url}">Lihat Detail di Web</a>`;
+    const text = `<b>${escapeHtml(title)}</b>\n\n${escapeHtml(body)}` +
+      (url ? `\n\n<a href="${escapeHtml(url)}">Lihat Detail di Web</a>` : '');
 
-    // 3. Eksekusi pengiriman pesan ke grup Telegram
     const res = await fetch(
       `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,
       {
@@ -55,21 +71,19 @@ Deno.serve(async (req: Request) => {
 
     const result = await res.json();
 
-    // 4. Kembalikan status sukses ke aplikasi web
     return new Response(JSON.stringify(result), {
+      status: res.status,
       headers: {
         ...corsHeaders,
         "Content-Type": "application/json"
       }
     });
 
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    // Tangkap error jika terjadi kegagalan
+  } catch {
     return new Response(
       JSON.stringify({
         success: false,
-        error: msg
+        error: 'Gagal mengirim pesan Telegram.'
       }),
       {
         status: 500,

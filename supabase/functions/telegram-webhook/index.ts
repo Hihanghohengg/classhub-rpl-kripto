@@ -2,6 +2,10 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
+const escapeHtml = (value) => String(value ?? '').replaceAll('&', '&amp;')
+  .replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+
 serve(async (req) => {
   try {
     const update = await req.json() as any;
@@ -37,27 +41,29 @@ serve(async (req) => {
       else if (text.startsWith("/tugas")) {
         const { data: tugasData } = await supabase.from("assignments").select("title, deadline, courses(name)").order("deadline", { ascending: true }).limit(5);
         let balasan = "📝 <b>Daftar Tugas Aktif:</b>\n\n";
-        balasan += tugasData?.length ? tugasData.map((i, idx) => `${idx + 1}. <b>${i.title}</b> (${i.courses?.name})\n📅 Deadline: ${new Date(i.deadline).toLocaleDateString('id-ID', { dateStyle: 'full' })}`).join("\n\n") : "Tidak ada tugas aktif.";
+        balasan += tugasData?.length ? tugasData.map((i, idx) => `${idx + 1}. <b>${escapeHtml(i.title)}</b> (${escapeHtml(i.courses?.name)})\n📅 Deadline: ${new Date(i.deadline).toLocaleDateString('id-ID', { dateStyle: 'full' })}`).join("\n\n") : "Tidak ada tugas aktif.";
         await sendMessage(balasan);
       }
 
       // 3. ROUTING: /jadwal (Tabel: weekly_schedules)
       else if (text.startsWith("/jadwal")) {
-        const dayEng = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][new Date().getDay()];
-        const { data: rutin } = await supabase.from("weekly_schedules").select("*, courses(name), time_slots!weekly_schedules_start_slot_id_fkey(start_time), time_slots!weekly_schedules_end_slot_id_fkey(end_time)").eq("day_of_week", dayEng).eq("is_active", true);
+        const dayEng = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'Asia/Jakarta' }).format(new Date()).toLowerCase();
+        const { data: rutin } = await supabase.from("weekly_schedules").select("*, courses(name), start_slot:time_slots!weekly_schedules_start_slot_id_fkey(start_time), end_slot:time_slots!weekly_schedules_end_slot_id_fkey(end_time)").eq("day_of_week", dayEng).eq("is_active", true);
         
         let balasan = "📚 <b>Jadwal Kuliah Hari Ini:</b>\n\n";
-        balasan += rutin?.length ? rutin.map(i => `<b>[${i.courses?.name}]</b> [${i.time_slots[0]?.start_time?.slice(0,5)}-${i.time_slots[1]?.end_time?.slice(0,5)}]`).join("\n") : "Tidak ada jadwal rutin hari ini.";
+        balasan += rutin?.length ? rutin.map(i => `<b>[${escapeHtml(i.courses?.name)}]</b> [${escapeHtml(i.start_slot?.start_time?.slice(0,5))}-${escapeHtml(i.end_slot?.end_time?.slice(0,5))}]`).join("\n") : "Tidak ada jadwal rutin hari ini.";
         await sendMessage(balasan);
       }
 
       // 4. ROUTING: /pengganti (Tabel: calendar_events)
       else if (text.startsWith("/pengganti")) {
-        const todayISO = new Date().toISOString().slice(0, 10);
+        const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+        const datePart = (type) => parts.find((part) => part.type === type)?.value;
+        const todayISO = `${datePart('year')}-${datePart('month')}-${datePart('day')}`;
         const { data: pengganti } = await supabase.from("calendar_events").select("notes, courses(name)").eq("event_date", todayISO);
         
         let balasan = "🗓 <b>Jadwal Kelas Pengganti Hari Ini:</b>\n\n";
-        balasan += pengganti?.length ? pengganti.map(i => `• <b>${i.courses?.name}:</b> ${i.notes}`).join("\n") : "Tidak ada jadwal kelas pengganti.";
+        balasan += pengganti?.length ? pengganti.map(i => `• <b>${escapeHtml(i.courses?.name)}:</b> ${escapeHtml(i.notes)}`).join("\n") : "Tidak ada jadwal kelas pengganti.";
         await sendMessage(balasan);
       }
 
@@ -73,15 +79,15 @@ serve(async (req) => {
         let balasan = "🛠 <b>Cek Pengumuman v2:</b>\n\n";
         
         if (error) {
-          balasan += `⚠️ <b>Error Supabase:</b> ${error.message}`;
+          balasan += '⚠️ Data pengumuman belum bisa dimuat.';
         } else if (info && info.length > 0) {
            balasan += info.map(i => {
              const authorName = i.profiles?.nickname || i.profiles?.full_name || "Anggota";
              const safeContent = i.content.length > 300 ? i.content.slice(0, 300) + '...' : i.content;
-             return `🗣 <b>${authorName}</b>\n${safeContent}`;
+             return `🗣 <b>${escapeHtml(authorName)}</b>\n${escapeHtml(safeContent)}`;
            }).join("\n\n---\n\n");
         } else {
-           balasan += `Data terbaca: 0 baris.\n\n🔍 <b>Analisis:</b>\nJika di database ada isinya, berarti variabel SERVICE_ROLE_KEY di server hosting webhook Anda kosong/salah, sehingga akses diblokir oleh sistem keamanan database.`;
+           balasan += 'Tidak ada pengumuman terbaru.';
         }
         
         await sendMessage(balasan);

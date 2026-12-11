@@ -4,19 +4,22 @@ import { supabase } from '../lib/supabase.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { sendPushNotification } from '../lib/push.js';
 import { sendTelegramNotification } from '../lib/telegram.js';
+import { safeExternalUrl } from '../utils/safeUrl.js';
 
 // Helper untuk parsing URL menjadi link dan mempertahankan baris baru
 function renderContent(text) {
   const urlRegex = /(https?:\/\/[^\s]+)/g;
+  const lines = text.split('\n');
 
-  return text.split('\n').map((line, lineIndex) => (
+  return lines.map((line, lineIndex) => (
     <React.Fragment key={lineIndex}>
       {line.split(urlRegex).map((part, index) => {
-        if (urlRegex.test(part)) {
+        const link = safeExternalUrl(part);
+        if (link) {
           return (
             <a
               key={index}
-              href={part}
+              href={link}
               target="_blank"
               rel="noopener noreferrer"
               className="text-blue-600 underline break-all hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
@@ -29,7 +32,7 @@ function renderContent(text) {
         return <React.Fragment key={index}>{part}</React.Fragment>;
       })}
 
-      {lineIndex < text.split('\n').length - 1 && <br />}
+      {lineIndex < lines.length - 1 && <br />}
     </React.Fragment>
   ));
 }

@@ -17,6 +17,7 @@ import { sendPushNotification } from '../lib/push.js';
 import Modal from '../components/Modal.jsx';
 import { formatDateOnlyID } from '../utils/date.js';
 import { sendTelegramNotification } from '../lib/telegram.js';
+import { safeExternalUrl } from '../utils/safeUrl.js';
 
 const statusLabels = {
   not_started: 'Belum Mulai',
@@ -791,11 +792,11 @@ function TaskDetail({
         </div>
       )}
 
-      {task.link_url && (
+      {safeExternalUrl(task.link_url) && (
         <p>
           <b className="font-semibold text-slate-900 dark:text-white">Link:</b>{' '}
           <a
-            href={task.link_url}
+            href={safeExternalUrl(task.link_url)}
             target="_blank"
             rel="noreferrer"
             className="font-semibold text-blue-700 underline dark:text-blue-300"

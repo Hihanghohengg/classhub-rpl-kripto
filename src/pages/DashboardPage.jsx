@@ -15,6 +15,7 @@ import {
 import WeeklyCalendar from '../components/WeeklyCalendar.jsx';
 import Modal from '../components/Modal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { safeExternalUrl } from '../utils/safeUrl.js';
 
 function getShiftedWeekDays(offset = 0) {
   const base = new Date();
@@ -572,11 +573,11 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {selected.link_url && (
+          {safeExternalUrl(selected.link_url) && (
               <p>
                 <b className="font-semibold text-slate-900 dark:text-white">Link:</b>{' '}
                 <a
-                  href={selected.link_url}
+                  href={safeExternalUrl(selected.link_url)}
                   target="_blank"
                   rel="noreferrer"
                   className="font-semibold text-blue-700 underline dark:text-blue-300"
