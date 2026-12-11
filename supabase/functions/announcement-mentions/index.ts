@@ -21,13 +21,22 @@ Deno.serve(async (request) => {
     const raw = await request.text();
     if (raw.length > 4096) return reply(413, { error: 'Permintaan terlalu besar.' });
     const body = JSON.parse(raw);
-    if (typeof body?.npm !== 'string' || !/^\d{10}$/.test(body.npm) ||
-        typeof body?.password !== 'string' || body.password.length === 0 ||
-        body.password.length > 1024) return reply(400, { error: 'Konfirmasi akun diperlukan.' });
     const db = createClient(url, key, { auth: { persistSession: false } });
-    if (body.action === 'directory') {
-      const { data, error } = await db.rpc('mention_directory',
+    if (body.action === 'session') {
+      if (typeof body?.npm !== 'string' || !/^\d{10}$/.test(body.npm) ||
+          typeof body?.password !== 'string' || body.password.length === 0 ||
+          body.password.length > 1024) return reply(400, { error: 'Periksa akun dan password.' });
+      const { data, error } = await db.rpc('create_mention_session',
         { p_npm: body.npm, p_password: body.password });
+      if (error) throw error;
+      if (!data) return reply(403, { error: 'Akun tidak valid atau sementara terkunci.' });
+      return reply(200, { token: data });
+    }
+    if (typeof body?.token !== 'string' || !/^[0-9a-f]{64}$/.test(body.token))
+      return reply(403, { error: 'Sesi tidak valid. Masuk kembali.' });
+    if (body.action === 'directory') {
+      const { data, error } = await db.rpc('mention_directory_session',
+        { p_token: body.token });
       if (error) throw error;
       if (!data?.length) return reply(403, { error: 'Akun tidak valid atau sementara terkunci.' });
       return reply(200, { members: data });
@@ -35,8 +44,8 @@ Deno.serve(async (request) => {
     if (body.action === 'dispatch' &&
         typeof body.announcementId === 'string' &&
         /^[0-9a-f-]{36}$/i.test(body.announcementId)) {
-      const { data, error } = await db.rpc('dispatch_announcement_mentions', {
-        p_npm: body.npm, p_password: body.password,
+      const { data, error } = await db.rpc('dispatch_announcement_mentions_session', {
+        p_token: body.token,
         p_announcement_id: body.announcementId
       });
       if (error) return reply(400, { error: 'Tag belum dapat dikirim. Periksa batas dan akun.' });
