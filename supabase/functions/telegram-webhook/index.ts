@@ -1,23 +1,47 @@
 // @ts-nocheck
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { configureTelegramWebhook, isVerifiedTelegramRequest, webhookConfigIsValid } from './security.js';
 
 const escapeHtml = (value) => String(value ?? '').replaceAll('&', '&amp;')
   .replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 
+// A cold start can register the same URL again without dropping pending updates.
+let configuredWebhook;
+function ensureWebhook(secret, token, supabaseUrl) {
+  if (!configuredWebhook) {
+    configuredWebhook = configureTelegramWebhook({ secret, token, supabaseUrl })
+      .catch(() => { configuredWebhook = undefined; throw new Error('Webhook unavailable'); });
+  }
+  return configuredWebhook;
+}
+
 serve(async (req) => {
+  const secret = Deno.env.get('TELEGRAM_WEBHOOK_SECRET');
+  const token = Deno.env.get('TELEGRAM_BOT_TOKEN');
+  const url = Deno.env.get('SUPABASE_URL');
+  if (!webhookConfigIsValid(secret, token, url)) {
+    return new Response('Webhook unavailable', { status: 503 });
+  }
+  try {
+    await ensureWebhook(secret, token, url);
+  } catch {
+    return new Response('Webhook unavailable', { status: 503 });
+  }
+  if (!isVerifiedTelegramRequest(req, secret)) {
+    return new Response('Unauthorized', { status: 401 });
+  }
   try {
     const update = await req.json() as any;
 
     if (update.message && update.message.text) {
       const chatId = update.message.chat.id;
       const text = update.message.text;
-      const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
       const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SERVICE_ROLE_KEY") ?? "");
 
       const sendMessage = async (pesan: string) => {
-        await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+        await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ chat_id: chatId, text: pesan, parse_mode: "HTML", disable_web_page_preview: true })
