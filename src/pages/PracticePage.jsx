@@ -58,7 +58,7 @@ export default function PracticePage() {
   const [selected, setSelected] = useState(practices[0]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-slate-50 p-4 text-slate-900 lg:overflow-hidden dark:bg-slate-950 dark:text-slate-50">
+    <div className="app-bg flex h-full min-h-0 flex-col overflow-y-auto p-4 sm:p-6 lg:overflow-hidden">
       <div className="mb-4 shrink-0">
         <h2 className="text-xl font-bold text-slate-900 dark:text-white">
           Latihan Soal

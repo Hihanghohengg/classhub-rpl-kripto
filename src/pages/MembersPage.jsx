@@ -231,7 +231,7 @@ export default function MembersPage() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-slate-50 p-4 md:overflow-hidden dark:bg-slate-950">
+    <div className="app-bg flex h-full min-h-0 flex-col overflow-y-auto p-4 sm:p-6 md:overflow-hidden">
       <div className="mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">

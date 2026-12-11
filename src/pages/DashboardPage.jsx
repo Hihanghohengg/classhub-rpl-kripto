@@ -351,76 +351,56 @@ export default function DashboardPage({ navigateTo }) {
   if (isLoading) return <LoadingState label="Memuat beranda kelas..." />;
 
   return (
-    <div className="h-full overflow-y-auto bg-slate-50 p-4 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
-      <div className="mx-auto max-w-7xl space-y-5 pb-6">
-        <header className="flex flex-wrap items-end justify-between gap-3 pt-1">
+    <div className="dashboard-page h-full overflow-y-auto p-4 sm:p-6">
+      <div className="mx-auto max-w-7xl space-y-6 pb-8">
+        <header className="flex flex-wrap items-end justify-between gap-3 pt-1 sm:pt-2">
           <div>
-            <p className="text-sm font-semibold text-blue-700 dark:text-blue-300">ClassHub · RPL Kripto</p>
-            <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">Halo, {profile?.nickname || 'Teman'}.</h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Ini yang perlu kamu perhatikan hari ini.</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700 dark:text-blue-300">Ruang kelasmu</p>
+            <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white sm:text-3xl">Halo, {profile?.nickname || 'Teman'}.</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Jadwal dan prioritasmu hari ini.</p>
           </div>
-          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          <p className="dashboard-date rounded-full px-3 py-2 text-xs font-semibold sm:text-sm">{new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
         </header>
 
         {loadError && <RetryNotice onRetry={load} />}
 
-        <section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]" aria-label="Prioritas hari ini">
-          <div className="rounded-2xl border border-blue-200 bg-blue-900 p-5 text-white shadow-sm dark:border-blue-800 dark:bg-blue-950">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+        <section className="grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(300px,1fr)]" aria-label="Prioritas hari ini">
+          <div className="dashboard-priority p-5 text-white sm:p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="text-sm font-semibold text-blue-200">Prioritas berikutnya</p>
-                <h3 className="mt-1 text-xl font-bold text-white">{deadlineTasks.length ? `${deadlineTasks.length} tugas perlu perhatian` : 'Semua tugas sudah tertangani'}</h3>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-100">Prioritas berikutnya</p>
+                <h3 className="mt-2 max-w-xl text-xl font-bold leading-snug text-white sm:text-2xl">{deadlineTasks.length ? `${deadlineTasks.length} tugas perlu perhatian` : 'Semua tugas sudah tertangani'}</h3>
               </div>
-              <button type="button" onClick={() => navigateTo('tasks')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-blue-900 hover:bg-blue-50">
+              <button type="button" onClick={() => navigateTo('tasks')} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-start rounded-xl bg-white/95 px-4 py-2 text-sm font-semibold text-blue-900 transition hover:bg-white hover:shadow-md sm:self-auto">
                 Lihat tugas <ArrowRight size={16} />
               </button>
             </div>
-            <div className="mt-4 space-y-2">
+            <div className="mt-5 space-y-2">
               {deadlineTasks.length ? deadlineTasks.slice(0, 3).map((task) => (
-                <button key={task.id} type="button" onClick={() => navigateTo('tasks', task.id)} className="flex w-full items-center justify-between gap-3 rounded-xl bg-white/10 px-3 py-3 text-left hover:bg-white/20">
+                <button key={task.id} type="button" onClick={() => navigateTo('tasks', task.id)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/10 px-3 py-3 text-left transition hover:bg-white/20">
                   <span className="min-w-0 truncate text-sm font-medium">{task.title}</span>
                   <span className="shrink-0 text-xs font-semibold text-blue-100">{getDeadlineLabel(task.deadline)}</span>
                 </button>
-              )) : <p className="text-sm text-blue-100">Belum ada deadline aktif. Kamu bisa lihat jadwal minggu ini di bawah.</p>}
+              )) : <p className="text-sm text-blue-100">Belum ada tenggat aktif minggu ini.</p>}
             </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300"><CalendarDays size={19} /><h3 className="text-base font-bold">Hari ini</h3></div>
-            <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{todayTasks.length} deadline · {todayEvents.length} jadwal khusus · {birthdays.length} ulang tahun</p>
-            <button type="button" onClick={() => navigateTo('calendar')} className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">Buka kalender <ArrowRight size={16} /></button>
-          </div>
-        </section>
-
-        <section className="relative rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-          <button
-            type="button"
-            onClick={() => setExpanded(!expanded)}
-            aria-expanded={expanded}
-            className="flex w-full items-center justify-between gap-3 text-left"
-          >
-            <div className="min-w-0 text-left">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Info Hari Ini
-              </h2>
-
-              {!expanded && (
-                <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
-                  {todayTasks.length} tenggat hari ini · {todayEvents.length}{' '}
-                  jadwal khusus · {birthdays.length} ulang tahun
-                </p>
-              )}
+          <div className="dashboard-surface flex flex-col p-5 sm:p-6">
+            <div className="flex items-center gap-3"><span className="dashboard-icon grid h-10 w-10 place-items-center rounded-xl"><CalendarDays size={19} /></span><h3 className="text-base font-bold">Hari ini</h3></div>
+            <div className="mt-5 grid grid-cols-3 gap-2" aria-label="Ringkasan hari ini">
+              <div className="dashboard-metric"><strong>{todayTasks.length}</strong><span>Tenggat</span></div>
+              <div className="dashboard-metric"><strong>{todayEvents.length}</strong><span>Jadwal</span></div>
+              <div className="dashboard-metric"><strong>{birthdays.length}</strong><span>Ulang tahun</span></div>
             </div>
-
-            {expanded ? (
-              <ChevronUp size={18} className="text-slate-500 dark:text-slate-300" />
-            ) : (
-              <ChevronDown size={18} className="text-slate-500 dark:text-slate-300" />
-            )}
-          </button>
-
+            <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-1 pt-5">
+              <button type="button" onClick={() => navigateTo('calendar')} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">Buka kalender <ArrowRight size={16} /></button>
+              <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-controls="today-details" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-300">
+                {expanded ? 'Tutup rincian' : 'Lihat rincian'} {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </button>
+            </div>
+          </div>
           {expanded && (
-            <div className="mt-3 rounded-xl border-t border-slate-200 pt-4 dark:border-slate-700">
-              <div className="grid gap-3 text-sm md:grid-cols-2 lg:grid-cols-4">
+            <div id="today-details" className="dashboard-surface p-4 lg:col-span-2" role="region" aria-label="Rincian hari ini">
+              <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                 <InfoBlock
                   title="Tenggat"
                   items={todayTasks.map(
@@ -462,9 +442,9 @@ export default function DashboardPage({ navigateTo }) {
         </section>
 
         <section>
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              Kalender Minggu Ini
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              Kalender minggu ini
             </h2>
 
             <div className="flex items-center gap-2">
@@ -472,7 +452,7 @@ export default function DashboardPage({ navigateTo }) {
                 type="button"
                 aria-label="Minggu sebelumnya"
                 onClick={() => setWeekOffset((value) => value - 1)}
-                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="dashboard-control grid h-11 w-11 place-items-center"
               >
                 <ChevronLeft size={16} />
               </button>
@@ -481,7 +461,7 @@ export default function DashboardPage({ navigateTo }) {
                 type="button"
                 aria-label="Minggu berikutnya"
                 onClick={() => setWeekOffset(0)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="dashboard-control min-h-11 px-3 text-xs font-semibold"
               >
                 Minggu Ini
               </button>
@@ -489,14 +469,14 @@ export default function DashboardPage({ navigateTo }) {
               <button
                 type="button"
                 onClick={() => setWeekOffset((value) => value + 1)}
-                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="dashboard-control grid h-11 w-11 place-items-center"
               >
                 <ChevronRight size={16} />
               </button>
             </div>
           </div>
 
-          <div className="mt-3 md:h-[480px]">
+          <div className="mt-3 xl:h-[480px]">
             <WeeklyCalendar
               days={days}
               itemsByDay={itemsByDay}
@@ -597,10 +577,10 @@ function InfoBlock({ title, items, empty }) {
 
 function DashboardMiniCard({ title, children, onMore }) {
   return (
-    <div className="flex min-h-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div className="dashboard-surface flex min-h-0 flex-col p-4 sm:p-5">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="text-base font-bold text-slate-900 dark:text-white">{title}</h3>
-        <button type="button" onClick={onMore} className="min-h-10 shrink-0 text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">Lihat semua</button>
+        <button type="button" onClick={onMore} className="min-h-11 shrink-0 text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">Lihat semua</button>
       </div>
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
