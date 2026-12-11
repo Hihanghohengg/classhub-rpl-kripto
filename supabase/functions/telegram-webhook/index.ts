@@ -7,6 +7,12 @@ const escapeHtml = (value) => String(value ?? '').replaceAll('&', '&amp;')
   .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 
 serve(async (req) => {
+  const webhookSecret = Deno.env.get('TELEGRAM_WEBHOOK_SECRET');
+  if (!webhookSecret) return new Response('Webhook unavailable', { status: 503 });
+  if (req.method !== 'POST' ||
+      req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== webhookSecret) {
+    return new Response('Unauthorized', { status: 401 });
+  }
   try {
     const update = await req.json() as any;
 
@@ -23,6 +29,26 @@ serve(async (req) => {
           body: JSON.stringify({ chat_id: chatId, text: pesan, parse_mode: "HTML", disable_web_page_preview: true })
         });
       };
+
+      // A link token can only be consumed from a private conversation with
+      // the actual Telegram sender. Never publish it back into a class group.
+      if (/^\/link(?:@[\w_]+)?(?:\s|$)/i.test(text)) {
+        if (update.message.chat.type !== 'private') return new Response('OK', { status: 200 });
+        const code = /^\/link(?:@[\w_]+)?\s+([0-9a-f]{48})$/i.exec(text)?.[1]?.toLowerCase();
+        if (!code || !Number.isSafeInteger(update.message.from?.id)) {
+          await sendMessage('Kode tidak valid. Salin perintah /link dan kode dari ClassHub.');
+          return new Response('OK', { status: 200 });
+        }
+        const { data, error } = await supabase.rpc('confirm_telegram_link_code', {
+          p_code: code,
+          p_chat_id: chatId,
+          p_telegram_user_id: update.message.from.id
+        });
+        await sendMessage(!error && data
+          ? 'Akun Telegram berhasil ditautkan. Kode pemulihan password akan dikirim lewat chat pribadi ini.'
+          : 'Kode tidak berlaku, sudah kedaluwarsa, atau akun sudah tertaut. Buat kode baru di ClassHub.');
+        return new Response('OK', { status: 200 });
+      }
 
       // 1. ROUTING: /start
       if (text.startsWith("/start")) {

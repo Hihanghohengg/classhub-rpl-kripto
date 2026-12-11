@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import { parseDDMMYY } from '../utils/date.js';
+import { accountRecovery } from '../lib/accountRecovery.js';
 
 export default function LoginPage() {
   const { login, register } = useAuth();
@@ -11,6 +12,10 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [regOpen, setRegOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [recovery, setRecovery] = useState({ npm: '', code: '', password: '', confirm: '' });
+  const [recoveryMessage, setRecoveryMessage] = useState('');
+  const [recoveryError, setRecoveryError] = useState('');
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [success, setSuccess] = useState(false);
   const [reg, setReg] = useState({
     full_name: '',
@@ -90,6 +95,43 @@ export default function LoginPage() {
     });
   };
 
+  const requestRecovery = async (event) => {
+    event.preventDefault();
+    setRecoveryBusy(true);
+    setRecoveryError('');
+    setRecoveryMessage('');
+    try {
+      const result = await accountRecovery({ action: 'request', npm: recovery.npm.trim() });
+      setRecoveryMessage(result.message);
+    } catch (cause) {
+      setRecoveryError(cause.message);
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
+
+  const completeRecovery = async (event) => {
+    event.preventDefault();
+    setRecoveryError('');
+    if (recovery.password !== recovery.confirm) {
+      setRecoveryError('Konfirmasi password belum cocok.');
+      return;
+    }
+    setRecoveryBusy(true);
+    try {
+      const result = await accountRecovery({
+        action: 'complete', code: recovery.code.trim().toLowerCase(),
+        password: recovery.password, confirm: recovery.confirm
+      });
+      setRecovery({ npm: '', code: '', password: '', confirm: '' });
+      setRecoveryMessage(result.message);
+    } catch (cause) {
+      setRecoveryError(cause.message);
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
+
   return (
     <div className="app-bg grid min-h-screen place-items-center p-4">
       <form onSubmit={submitLogin} className="card w-full max-w-md p-6 shadow-sm sm:p-8">
@@ -151,11 +193,40 @@ export default function LoginPage() {
         </div>
       </form>
 
-      <Modal open={recoveryOpen} onClose={() => setRecoveryOpen(false)} title="Bantuan masuk akun">
-        <div className="space-y-4 text-sm leading-6 text-slate-700 dark:text-slate-200">
-          <p>Pemulihan mandiri melalui Telegram sedang disiapkan. Untuk saat ini, hubungi pengurus melalui kanal kelas resmi agar kepemilikan akun bisa diverifikasi.</p>
-          <p className="rounded-xl bg-blue-50 p-4 text-blue-900 dark:bg-blue-950 dark:text-blue-100">Jangan kirim password lama, password baru, atau kode verifikasi kepada siapa pun.</p>
-          <button type="button" onClick={() => setRecoveryOpen(false)} className="btn-primary w-full">Kembali ke login</button>
+      <Modal open={recoveryOpen} onClose={() => setRecoveryOpen(false)} title="Pulihkan password">
+        <div className="space-y-5 text-sm text-slate-700 dark:text-slate-200">
+          <p>Kode pemulihan dikirim ke chat pribadi Telegram yang sudah kamu tautkan dari Pengaturan.</p>
+          <form onSubmit={requestRecovery} className="space-y-3">
+            <label className="block">
+              <span className="label">NPM</span>
+              <input className="input mt-1" value={recovery.npm} inputMode="numeric" maxLength={10}
+                autoComplete="username" required onChange={(event) => setRecovery({ ...recovery, npm: event.target.value })} />
+            </label>
+            <button type="submit" className="btn-primary w-full" disabled={recoveryBusy}>Kirim kode ke Telegram</button>
+          </form>
+          <div className="border-t border-slate-200 pt-4 dark:border-slate-700">
+            <form onSubmit={completeRecovery} className="space-y-3">
+              <label className="block">
+                <span className="label">Kode dari chat pribadi bot</span>
+                <input className="input mt-1" value={recovery.code} autoComplete="one-time-code" required
+                  onChange={(event) => setRecovery({ ...recovery, code: event.target.value })} />
+              </label>
+              <label className="block">
+                <span className="label">Password baru</span>
+                <input className="input mt-1" type="password" minLength={12} autoComplete="new-password" required
+                  value={recovery.password} onChange={(event) => setRecovery({ ...recovery, password: event.target.value })} />
+              </label>
+              <label className="block">
+                <span className="label">Konfirmasi password baru</span>
+                <input className="input mt-1" type="password" minLength={12} autoComplete="new-password" required
+                  value={recovery.confirm} onChange={(event) => setRecovery({ ...recovery, confirm: event.target.value })} />
+              </label>
+              <button type="submit" className="btn-primary w-full" disabled={recoveryBusy}>Simpan password baru</button>
+            </form>
+          </div>
+          {recoveryError && <p role="alert" className="text-red-600 dark:text-red-300">{recoveryError}</p>}
+          {recoveryMessage && <p role="status" className="text-green-700 dark:text-green-300">{recoveryMessage}</p>}
+          <p className="text-xs text-slate-500 dark:text-slate-400">Jangan bagikan kode atau password kepada siapa pun. Jika akun belum tertaut, hubungi pengurus kelas untuk verifikasi.</p>
         </div>
       </Modal>
 
