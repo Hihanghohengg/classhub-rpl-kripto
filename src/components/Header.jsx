@@ -6,6 +6,7 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  PanelLeftOpen,
   UserRound
 } from 'lucide-react';
 import { supabase } from '../lib/supabase.js';
@@ -156,7 +157,7 @@ function normalizeNotificationRows({ assignments = [], events = [], announcement
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 }
 
-export default function Header({ setMobileOpen, mobileOpen = false, navigateTo, active }) {
+export default function Header({ setMobileOpen, mobileOpen = false, navigateTo, active, sidebarHidden = false, onShowSidebar }) {
   const { profile, logout } = useAuth();
 
   const notifRef = useRef(null);
@@ -315,6 +316,8 @@ export default function Header({ setMobileOpen, mobileOpen = false, navigateTo, 
         >
           <Menu size={20} />
         </button>
+
+        {sidebarHidden && <button type="button" onClick={onShowSidebar} aria-label="Tampilkan sidebar" title="Tampilkan sidebar" className="hidden h-11 w-11 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 lg:grid"><PanelLeftOpen size={20} /></button>}
 
         <h1 className="truncate text-base font-bold tracking-tight text-slate-950 dark:text-white md:text-lg">
           {({ dashboard: 'Beranda', calendar: 'Kalender', courses: 'Mata Kuliah', tasks: 'Tugas', practice: 'Latihan Soal', groups: 'Kelompok', announcements: 'Pengumuman', members: 'Anggota', spin: 'Spin', settings: 'Pengaturan' })[active] || 'ClassHub'}
