@@ -17,7 +17,7 @@
 }
 
 html[data-font-size='small'] {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 html[data-font-size='normal'] {
@@ -25,7 +25,7 @@ html[data-font-size='normal'] {
 }
 
 html[data-font-size='large'] {
-  font-size: 18px;
+  font-size: 20px;
 }
 
 .dark {
