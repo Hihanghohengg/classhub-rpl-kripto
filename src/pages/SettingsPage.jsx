@@ -298,8 +298,14 @@ export default function SettingsPage() {
                   /link {telegramCode}
                 </code>
                 <button type="button" className="mt-3 text-sm font-semibold text-blue-700 underline dark:text-blue-300"
-                  onClick={() => navigator.clipboard.writeText(`/link ${telegramCode}`)
-                    .catch(() => setTelegramError('Salin perintah secara manual dari kotak di atas.'))}>
+                  onClick={() => {
+                    if (!navigator.clipboard?.writeText) {
+                      setTelegramError('Salin perintah secara manual dari kotak di atas.');
+                      return;
+                    }
+                    navigator.clipboard.writeText(`/link ${telegramCode}`)
+                      .catch(() => setTelegramError('Salin perintah secara manual dari kotak di atas.'));
+                  }}>
                   Salin perintah
                 </button>
               </div>
